@@ -67,6 +67,7 @@ export interface RegisterCollaboratorInput {
   politicalPartyRole?: string;
   politicalPartyLogoFile?: File | null;
   politicalConsentAccepted?: boolean;
+  activityConsentAccepted?: boolean;
 }
 
 interface AuthContextValue {
@@ -88,6 +89,7 @@ interface AuthContextValue {
   logout: () => Promise<void>;
   toggleBookmark: (post: Post) => Promise<boolean>;
   refreshUserDocs: () => Promise<void>;
+  keepAccountActive: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -375,6 +377,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
   }, [authReady, firebaseUser, isAdmin, userAccount?.displayName]);
 
+  // Heartbeat silencioso de actividad para colaboradores activos (máx. 1 vez cada 12h)
+  useEffect(() => {
+    if (!authReady || !firebaseUser || !isActiveCollaborator) return;
+    const storageKey = `rda_collab_hb_${firebaseUser.uid}`;
+    const lastMs = Number(localStorage.getItem(storageKey) || '0');
+    if (Date.now() - lastMs < 12 * 3600 * 1000) return;
+    localStorage.setItem(storageKey, String(Date.now()));
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'users', firebaseUser.uid), {
+      lastActivityAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    batch.update(doc(db, 'collaborators_public', firebaseUser.uid), {
+      lastActivityAt: serverTimestamp(),
+      inactivityStatus: 'active',
+      updatedAt: serverTimestamp(),
+    });
+    batch.commit().catch(() => undefined);
+  }, [authReady, firebaseUser, isActiveCollaborator]);
+
   const loginWithEmail = async (email: string, password: string) => {
     try {
       const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
@@ -508,6 +530,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const cleanCity = (params.city || '').trim().slice(0, 80);
     const cleanCountry = (params.country || '').trim().slice(0, 80);
     const consentIso = politicalChoice === 'yes' && params.politicalConsentAccepted ? new Date().toISOString() : '';
+    const activityConsentIso = params.activityConsentAccepted ? new Date().toISOString() : '';
 
     try {
       const batch = writeBatch(db);
@@ -518,6 +541,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         role: 'collaborator',
         status: targetStatus,
         inviteHash,
+        lastActivityAt: serverTimestamp(),
+        ...(activityConsentIso ? { activityConsentAcceptedAt: activityConsentIso } : {}),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -529,6 +554,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         status: targetStatus,
         inviteHash,
         postCount: 0,
+        lastActivityAt: serverTimestamp(),
+        inactivityStatus: 'active',
         showInDirectory: false,
         showAvatar: false,
         showBio: false,
@@ -596,6 +623,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         showAge: false,
         showPoliticalAffiliation: false,
         showPoliticalPartyLogo: false,
+        lastActivityAt: serverTimestamp(),
+        activityConsentAccepted: Boolean(params.activityConsentAccepted),
+        ...(activityConsentIso ? { activityConsentAcceptedAt: activityConsentIso } : {}),
         updatedAt: serverTimestamp(),
       };
       batch.set(doc(db, 'collaborator_settings', uid), settingsPayload);
@@ -666,6 +696,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const keepAccountActive = async () => {
+    if (!firebaseUser) return;
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'users', firebaseUser.uid), {
+      lastActivityAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    if (isCollaborator) {
+      batch.update(doc(db, 'collaborators_public', firebaseUser.uid), {
+        lastActivityAt: serverTimestamp(),
+        inactivityStatus: 'active',
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
+    localStorage.setItem(`rda_collab_hb_${firebaseUser.uid}`, String(Date.now()));
+    await loadUserDocs(firebaseUser);
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -687,6 +736,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         logout,
         toggleBookmark,
         refreshUserDocs: () => loadUserDocs(auth.currentUser),
+        keepAccountActive,
       }}
     >
       {children}

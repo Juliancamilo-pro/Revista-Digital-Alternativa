@@ -1,17 +1,23 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ArrowRight, Compass, MapPin, Music2, Utensils } from 'lucide-react';
 import { useSite } from '../context/SiteContext';
 import { ArticleCard } from './ArticleCard';
 import { TricolorHairline } from './TolimaAccents';
+import { TolimaColombiaMap, matchesPostRegion } from './TolimaColombiaMap';
 import { EditorialButton, EmptyState, SectionHeader } from './ui/EditorialPrimitives';
 
 export const TolimaHeritagePage: React.FC = () => {
   const { publishedPosts, navigate, siteConfig } = useSite();
+  const [selectedRegion, setSelectedRegion] = useState<string | null>(null);
 
   const regionalPosts = useMemo(() => {
+    if (selectedRegion) {
+      return publishedPosts.filter((p) => matchesPostRegion(p, selectedRegion));
+    }
     const terms = ['tolima', 'ibague', 'ibagué', 'tolimense', 'cultura', 'folclor', 'combeima'];
     return publishedPosts.filter((p) => {
       const haystack = [
+        p.regionTag || '',
         p.categorySlug,
         p.categoryName,
         p.title,
@@ -22,7 +28,7 @@ export const TolimaHeritagePage: React.FC = () => {
         .toLowerCase();
       return terms.some((term) => haystack.includes(term));
     });
-  }, [publishedPosts]);
+  }, [publishedPosts, selectedRegion]);
 
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-12 animate-fade-up">
@@ -98,11 +104,18 @@ export const TolimaHeritagePage: React.FC = () => {
         </article>
       </section>
 
+      {/* Mapa interactivo de subregiones */}
+      <TolimaColombiaMap
+        posts={publishedPosts}
+        selectedRegion={selectedRegion}
+        onSelectRegion={setSelectedRegion}
+      />
+
       {/* Publicaciones reales asociadas al territorio */}
       <section className="space-y-6">
         <SectionHeader
-          kicker="Archivo editorial conectado"
-          title="Cobertura regional, territorio y cultura"
+          kicker={selectedRegion ? `Filtro territorial: ${selectedRegion}` : 'Archivo editorial conectado'}
+          title={selectedRegion ? `Cobertura en ${selectedRegion}` : 'Cobertura regional, territorio y cultura'}
           action={
             <span className="font-tabular text-xs font-bold uppercase text-[var(--editorial-muted)]">
               {regionalPosts.length} {regionalPosts.length === 1 ? 'publicación' : 'publicaciones'}
@@ -113,12 +126,26 @@ export const TolimaHeritagePage: React.FC = () => {
         {regionalPosts.length === 0 ? (
           <EmptyState
             icon={<Compass className="w-6 h-6" aria-hidden="true" />}
-            title="Cobertura regional en preparación"
-            description="Aún no hay publicaciones etiquetadas con Tolima, Ibagué o Cultura en la edición actual. Cuando la redacción publique notas sobre el territorio, aparecerán automáticamente aquí."
+            title={
+              selectedRegion
+                ? `Sin entregas recientes para ${selectedRegion}`
+                : 'Cobertura regional en preparación'
+            }
+            description={
+              selectedRegion
+                ? 'Aún no hay artículos etiquetados en esta subregión dentro de la edición actual.'
+                : 'Aún no hay publicaciones etiquetadas con Tolima, Ibagué o Cultura en la edición actual. Cuando la redacción publique notas sobre el territorio, aparecerán automáticamente aquí.'
+            }
             action={
-              <EditorialButton variant="secondary" onClick={() => navigate('/unete')}>
-                ¿Reporteas desde el Tolima? Únete a la red
-              </EditorialButton>
+              selectedRegion ? (
+                <EditorialButton variant="secondary" onClick={() => setSelectedRegion(null)}>
+                  Mostrar toda la cobertura del Tolima
+                </EditorialButton>
+              ) : (
+                <EditorialButton variant="secondary" onClick={() => navigate('/unete')}>
+                  ¿Reporteas desde el Tolima? Únete a la red
+                </EditorialButton>
+              )
             }
           />
         ) : (

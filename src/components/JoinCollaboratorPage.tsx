@@ -43,6 +43,7 @@ export const JoinCollaboratorPage: React.FC = () => {
   const [partyLogoFile, setPartyLogoFile] = useState<File | null>(null);
   const [partyLogoPreview, setPartyLogoPreview] = useState('');
   const [politicalConsentAccepted, setPoliticalConsentAccepted] = useState(false);
+  const [activityConsentAccepted, setActivityConsentAccepted] = useState(false);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -122,6 +123,12 @@ export const JoinCollaboratorPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validateStep(1) || !validateStep(2) || !validateStep(3)) return;
+    if (!activityConsentAccepted) {
+      setError(
+        'Debes aceptar las políticas de permanencia por actividad y tratamiento de datos (Ley 1581 de 2012) para completar tu registro.'
+      );
+      return;
+    }
     setError('');
     setSuccessMsg('');
     setBusy(true);
@@ -143,6 +150,7 @@ export const JoinCollaboratorPage: React.FC = () => {
         politicalPartyRole,
         politicalPartyLogoFile: partyLogoFile,
         politicalConsentAccepted,
+        activityConsentAccepted,
       });
       setSuccessMsg(
         res.status === 'active'
@@ -605,6 +613,19 @@ export const JoinCollaboratorPage: React.FC = () => {
             <p className="text-xs text-[var(--editorial-muted)] leading-relaxed">
               Todos tus datos personales y opcionales inician ocultos al público; luego podrás elegir uno a uno cuáles mostrar desde «Mi panel».
             </p>
+
+            <label className="flex items-start gap-2.5 p-3.5 rounded-xl border border-[var(--editorial-border)] bg-[var(--editorial-surface-subtle)] cursor-pointer text-xs leading-relaxed">
+              <input
+                type="checkbox"
+                checked={activityConsentAccepted}
+                onChange={(e) => setActivityConsentAccepted(e.target.checked)}
+                className="mt-0.5"
+              />
+              <span>
+                <strong>Autorización de permanencia y datos (Ley 1581 de 2012):</strong> Entiendo que las cuentas de colaborador sin actividad durante{' '}
+                <strong>{siteConfig.inactivityDeletionDays || 60} días</strong> reciben avisos previos y pasan a papelera temporal de 30 días, preservando siempre la hemeroteca de artículos publicados.
+              </span>
+            </label>
           </div>
         )}
 

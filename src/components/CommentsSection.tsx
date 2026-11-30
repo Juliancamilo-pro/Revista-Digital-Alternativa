@@ -3,6 +3,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   increment,
   onSnapshot,
   query,
@@ -11,14 +12,29 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { Check, EyeOff, Flag, MessageSquare, Reply, ShieldAlert, ThumbsUp, Trash2 } from 'lucide-react';
+import {
+  Award,
+  Check,
+  EyeOff,
+  Flag,
+  MessageSquare,
+  Reply,
+  ShieldAlert,
+  ThumbsUp,
+  Trash2,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useSite } from '../context/SiteContext';
 import { checkActionCooldown, generateSpamChallenge, markActionCooldown } from '../lib/appCheck';
 import { db } from '../lib/firebase';
 import { formatDateEs, generateId } from '../lib/utils';
 import { CommentItem, Post } from '../types/editorial';
-import { EditorialButton, EditorialNotice, editorialInputClass } from './ui/EditorialPrimitives';
+import {
+  EditorialButton,
+  EditorialNotice,
+  FilterChip,
+  editorialInputClass,
+} from './ui/EditorialPrimitives';
 import { VerifiedBadge } from './VerifiedBadge';
 
 interface CommentsSectionProps {
@@ -30,6 +46,7 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ post }) => {
   const { siteConfig, setAuthModalOpen, isAuthorVerified } = useSite();
 
   const [comments, setComments] = useState<CommentItem[]>([]);
+  const [sortOrder, setSortOrder] = useState<'recent' | 'top'>('recent');
   const [text, setText] = useState('');
   const [guestName, setGuestName] = useState('');
   const [honeypot, setHoneypot] = useState('');
@@ -40,12 +57,32 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ post }) => {
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [likedIds, setLikedIds] = useState<string[]>([]);
+  const [helpfulIds, setHelpfulIds] = useState<string[]>([]);
+  const [isBlockedUid, setIsBlockedUid] = useState(false);
   const [lastSubmitMs, setLastSubmitMs] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const isPostAuthor = Boolean(firebaseUser && post.authorId === firebaseUser.uid);
   const canModerate = isAdmin || isPostAuthor;
   const commentsAllowed = post.commentsEnabled !== false;
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!firebaseUser || isAdmin) {
+      setIsBlockedUid(false);
+      return;
+    }
+    getDoc(doc(db, 'blocked_commenters_uids', firebaseUser.uid))
+      .then((snap) => {
+        if (!cancelled) setIsBlockedUid(snap.exists());
+      })
+      .catch(() => {
+        if (!cancelled) setIsBlockedUid(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [firebaseUser, isAdmin]);
 
   useEffect(() => {
     const q = canModerate
@@ -55,19 +92,7 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ post }) => {
     const unsub = onSnapshot(
       q,
       (snap) => {
-        const list = snap.docs
-          .map((d) => d.data() as CommentItem)
-          .sort((a, b) => {
-            const ta =
-              a.createdAt && typeof (a.createdAt as { toMillis?: () => number }).toMillis === 'function'
-                ? (a.createdAt as { toMillis: () => number }).toMillis()
-                : 0;
-            const tb =
-              b.createdAt && typeof (b.createdAt as { toMillis?: () => number }).toMillis === 'function'
-                ? (b.createdAt as { toMillis: () => number }).toMillis()
-                : 0;
-            return tb - ta;
-          });
+        const list = snap.docs.map((d) => d.data() as CommentItem);
         setComments(list);
       },
       (err) => console.warn('Comments listener:', err)
@@ -75,11 +100,29 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ post }) => {
     return () => unsub();
   }, [post.id, canModerate]);
 
-  const topLevelComments = useMemo(() => comments.filter((c) => !c.parentId), [comments]);
+  const sortedComments = useMemo(() => {
+    const getMs = (c: CommentItem) =>
+      c.createdAt && typeof (c.createdAt as { toMillis?: () => number }).toMillis === 'function'
+        ? (c.createdAt as { toMillis: () => number }).toMillis()
+        : 0;
+    return [...comments].sort((a, b) => {
+      if (sortOrder === 'top') {
+        const scoreA = (a.likesCount || 0) + (a.helpfulCount || 0);
+        const scoreB = (b.likesCount || 0) + (b.helpfulCount || 0);
+        if (scoreB !== scoreA) return scoreB - scoreA;
+      }
+      return getMs(b) - getMs(a);
+    });
+  }, [comments, sortOrder]);
+
+  const topLevelComments = useMemo(
+    () => sortedComments.filter((c) => !c.parentId),
+    [sortedComments]
+  );
 
   const repliesByParent = useMemo(() => {
     const map = new Map<string, CommentItem[]>();
-    for (const c of comments) {
+    for (const c of sortedComments) {
       if (c.parentId) {
         const arr = map.get(c.parentId) || [];
         arr.push(c);
@@ -87,11 +130,19 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ post }) => {
       }
     }
     return map;
-  }, [comments]);
+  }, [sortedComments]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setNotice(null);
+
+    if (isBlockedUid && !isAdmin) {
+      setNotice({
+        ok: false,
+        text: 'Tu cuenta se encuentra restringida para participar en los comentarios.',
+      });
+      return;
+    }
 
     if (!commentsAllowed && !canModerate) {
       setNotice({ ok: false, text: 'Los comentarios están deshabilitados en esta publicación.' });
@@ -161,6 +212,7 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ post }) => {
         text: trimmed.slice(0, 2000),
         status: initialStatus,
         likesCount: 0,
+        helpfulCount: 0,
         reportCount: 0,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -202,6 +254,19 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ post }) => {
       });
     } catch {
       setLikedIds((prev) => prev.filter((id) => id !== c.id));
+    }
+  };
+
+  const handleHelpful = async (c: CommentItem) => {
+    if (c.status !== 'approved' || helpfulIds.includes(c.id)) return;
+    setHelpfulIds((prev) => [...prev, c.id]);
+    try {
+      await updateDoc(doc(db, 'comments', c.id), {
+        helpfulCount: (c.helpfulCount || 0) + 1,
+        updatedAt: serverTimestamp(),
+      });
+    } catch {
+      setHelpfulIds((prev) => prev.filter((id) => id !== c.id));
     }
   };
 
@@ -263,8 +328,8 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ post }) => {
               {formatDateEs(c.createdAt, true)}
             </span>
             {c.status !== 'approved' && (
-              <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-[11px] font-display font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
-                {c.status === 'pending' ? 'Pendiente' : c.status === 'spam' ? 'Spam' : 'Oculto'}
+              <span className="text-[11px] font-display font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                · {c.status === 'pending' ? 'Pendiente' : c.status === 'spam' ? 'Spam' : 'Oculto'}
               </span>
             )}
           </div>
@@ -308,6 +373,7 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ post }) => {
           <button
             type="button"
             onClick={() => handleLike(c)}
+            aria-label="Me gusta"
             className={`inline-flex items-center gap-1 cursor-pointer transition-colors ${
               likedIds.includes(c.id)
                 ? 'text-[var(--editorial-primary)] font-bold'
@@ -316,6 +382,20 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ post }) => {
           >
             <ThumbsUp className="w-3.5 h-3.5" aria-hidden="true" />
             <span className="font-tabular">{c.likesCount || 0}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleHelpful(c)}
+            className={`inline-flex items-center gap-1 cursor-pointer transition-colors ${
+              helpfulIds.includes(c.id)
+                ? 'text-[var(--editorial-primary)] font-bold'
+                : 'hover:text-[var(--editorial-ink)]'
+            }`}
+          >
+            <Award className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Útil</span>
+            <span className="font-tabular">({c.helpfulCount || 0})</span>
           </button>
 
           {depth === 0 && (commentsAllowed || canModerate) && (
@@ -361,20 +441,37 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ post }) => {
   return (
     <section id="comentarios" className="mt-14 pt-10 border-t-2 border-[var(--editorial-ink)]/80">
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <h2 className="font-display text-2xl sm:text-3xl font-extrabold uppercase tracking-tight flex items-center gap-2 text-[var(--editorial-ink)]">
-          <MessageSquare className="w-5 h-5 text-[var(--editorial-primary)]" aria-hidden="true" />
-          <span>Debate y comentarios ({comments.filter((c) => c.status === 'approved').length})</span>
-        </h2>
-        <span className="text-xs font-display uppercase tracking-wider text-[var(--editorial-muted)]">
-          {!commentsAllowed
-            ? 'Comentarios cerrados'
-            : siteConfig.commentModerationMode === 'pre'
-            ? 'Moderación previa activa'
-            : 'Publicación directa con moderación'}
-        </span>
+        <div>
+          <h2 className="font-display text-2xl sm:text-3xl font-extrabold uppercase tracking-tight flex items-center gap-2 text-[var(--editorial-ink)]">
+            <MessageSquare className="w-5 h-5 text-[var(--editorial-primary)]" aria-hidden="true" />
+            <span>Debate y comentarios ({comments.filter((c) => c.status === 'approved').length})</span>
+          </h2>
+          <span className="text-xs font-display uppercase tracking-wider text-[var(--editorial-muted)]">
+            {!commentsAllowed
+              ? 'Comentarios cerrados'
+              : siteConfig.commentModerationMode === 'pre'
+              ? 'Moderación previa activa'
+              : 'Publicación directa con moderación'}
+          </span>
+        </div>
+
+        {comments.length > 1 && (
+          <div className="flex items-center gap-1.5">
+            <FilterChip active={sortOrder === 'recent'} onClick={() => setSortOrder('recent')}>
+              Más recientes
+            </FilterChip>
+            <FilterChip active={sortOrder === 'top'} onClick={() => setSortOrder('top')}>
+              Más votados
+            </FilterChip>
+          </div>
+        )}
       </div>
 
-      {!commentsAllowed && !canModerate ? (
+      {isBlockedUid && !isAdmin ? (
+        <EditorialNotice tone="error">
+          Tu cuenta tiene los comentarios restringidos por moderación editorial. Si consideras que es un error, puedes escribirnos desde el formulario de contacto.
+        </EditorialNotice>
+      ) : !commentsAllowed && !canModerate ? (
         <EditorialNotice>
           Los comentarios se encuentran deshabilitados en esta publicación por decisión editorial.
         </EditorialNotice>

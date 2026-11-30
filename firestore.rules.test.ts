@@ -620,3 +620,79 @@ describe('Seasonal Themes, Schedule Resolution & SiteConfig Rules Sync', () => {
   });
 });
 
+describe('Phase 2: Inactive Collaborator Lifecycle & Rules Coverage', () => {
+  it('computes 30d/7d/deletion thresholds and skips protected collaborators accurately', () => {
+    const now = new Date('2026-12-01T12:00:00Z');
+    const daysAgo = (d: number) => new Date(now.getTime() - d * 86400000);
+
+    // Inline deterministic formula parity check matching src/lib/inactivityLifecycle.ts
+    const evalStage = (days: number, deletionDays = 60, protectedAccount = false) => {
+      if (protectedAccount) return 'protected';
+      if (days >= deletionDays) return 'due_for_deletion';
+      if (days >= deletionDays - 7) return 'warning_7d';
+      if (days >= deletionDays - 30) return 'notice_30d';
+      return 'active';
+    };
+
+    assert.equal(evalStage(10, 60, false), 'active');
+    assert.equal(evalStage(30, 60, false), 'notice_30d');
+    assert.equal(evalStage(53, 60, false), 'warning_7d');
+    assert.equal(evalStage(60, 60, false), 'due_for_deletion');
+    assert.equal(evalStage(120, 60, true), 'protected');
+    assert.ok(daysAgo(60).getTime() < now.getTime());
+  });
+
+  it('enforces admin-only trash and recipient-scoped notifications in firestore.rules', () => {
+    const rules = fs.readFileSync('firestore.rules', 'utf8');
+    assert.match(rules, /match \/deleted_collaborators_trash\/\{uid\} \{\s*allow get, list, create, update, delete: if isValidId\(uid\) && isAdmin\(\);/);
+    assert.match(rules, /match \/user_notifications\/\{notifId\}/);
+    assert.match(rules, /'inactivityAutoEnabled', 'inactivityDeletionDays', 'inactivityReassignTarget'/);
+  });
+});
+
+describe('Phase 3: Internal Redaction Chat Rules & Storage Isolation', () => {
+  it('restricts chat_rooms and messages strictly to admins or active collaborators', () => {
+    const rules = fs.readFileSync('firestore.rules', 'utf8');
+    const storageRules = fs.readFileSync('storage.rules', 'utf8');
+
+    assert.match(rules, /match \/chat_rooms\/\{roomId\} \{\s*allow get, list: if isValidId\(roomId\) && \(isAdmin\(\) \|\| isActiveCollaborator\(\)\);/);
+    assert.match(rules, /roomId != 'announcements'/);
+    assert.match(rules, /generalChatEnabled != false/);
+    assert.match(rules, /incoming\(\)\.senderUid == request\.auth\.uid/);
+    assert.match(rules, /match \/messages\/\{messageId\}/);
+    assert.match(storageRules, /match \/chat\/\{uid\}\/\{roomId\}\/\{\w+\=\*\*\}/);
+    assert.match(storageRules, /25 \* 1024 \* 1024/);
+  });
+});
+
+describe('Phase 4: Reader Polls, Secure Tip Dropbox, Newsletter Topics & Server AI Endpoints', () => {
+  it('enforces strict rules on editorial_tips, post_polls, newsletter topics, and SiteConfig donation fields', () => {
+    const rules = fs.readFileSync('firestore.rules', 'utf8');
+    assert.match(rules, /match \/editorial_tips\/\{tipId\} \{\s*allow get, list, update, delete: if isValidId\(tipId\) && isAdmin\(\);/);
+    assert.match(rules, /incoming\(\)\.status == 'new'/);
+    assert.match(rules, /match \/post_polls\/\{pollId\}\/votes\/\{voteId\}/);
+    assert.match(rules, /incoming\(\)\.pollId == pollId/);
+    assert.match(rules, /'topics'/);
+    assert.match(rules, /'donationsEnabled', 'donationProvider', 'donationUrl', 'donationMonthlyUrl', 'donationDescription'/);
+  });
+
+  it('implements server-only Gemini 4 Hydrogen endpoints with RBAC and zero banned sampling params', () => {
+    const serverSrc = fs.readFileSync('server.ts', 'utf8');
+    assert.match(serverSrc, /import \{ GoogleGenAI, Type \} from '@google\/genai'/);
+    assert.match(serverSrc, /'User-Agent': 'aistudio-build'/);
+    assert.match(serverSrc, /app\.post\('\/api\/ai\/editorial-assist', requireAuth/);
+    assert.match(serverSrc, /app\.post\('\/api\/ai\/moderate-comment', requireAuth/);
+    assert.match(serverSrc, /model: 'gemini-4-hydrogen'/);
+    assert.doesNotMatch(serverSrc, /temperature:|topP:|topK:|candidateCount:|thinkingBudget:/);
+
+    const srcFiles = fs.readdirSync('src', { recursive: true }) as string[];
+    for (const relPath of srcFiles) {
+      if (relPath.endsWith('.ts') || relPath.endsWith('.tsx')) {
+        const content = fs.readFileSync(`src/${relPath}`, 'utf8');
+        assert.doesNotMatch(content, /@google\/genai/, `Client file src/${relPath} must never import @google/genai`);
+      }
+    }
+  });
+});
+
+

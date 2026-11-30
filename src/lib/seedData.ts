@@ -146,7 +146,7 @@ export const DEFAULT_SITE_CONFIG: Omit<SiteConfig, 'updatedAt'> = {
   termsText:
     'El acceso y lectura de los contenidos publicados en este medio digital es libre y gratuito. Queda permitida la reproducción parcial citando explícitamente la autoría, el medio colaborador y el enlace original.\n\nLos comentarios de lectores y las colaboraciones externas deben respetar la dignidad humana y abstenerse de discursos de odio o difamación infundada.',
   privacyText:
-    'Respetamos la privacidad de nuestras lectoras y lectores. Las métricas de lectura se registran de forma agregada sin almacenar direcciones IP ni rastreadores publicitarios de terceros. Los correos registrados para el boletín o cuentas de lector se usan exclusivamente para los fines autorizados.',
+    'Respetamos la privacidad de nuestras lectoras y lectores conforme a la Ley 1581 de 2012 (Colombia). Las métricas de lectura se registran de forma agregada sin almacenar direcciones IP ni rastreadores publicitarios de terceros.\n\nLas cuentas de colaboradores inactivas durante el período configurado por la dirección editorial (por defecto 60 días calendario sin inicio de sesión, publicación, edición o participación interna) reciben avisos preventivos a los 30 días y 7 días antes de su eliminación segura, conservando íntegros los artículos ya publicados y un archivo temporal de 30 días para restauración administrativa.',
   authorLiabilityNotice:
     'Aviso de responsabilidad editorial: Cada columna de opinión, investigación o pieza multimedia firmada por un medio colaborador o periodista independiente refleja el criterio y la responsabilidad de su autora o autor, garantizando la pluralidad crítica sin censura previa corporativa.',
   socialLinks: {},
@@ -160,6 +160,21 @@ export const DEFAULT_SITE_CONFIG: Omit<SiteConfig, 'updatedAt'> = {
   themeSchedule: DEFAULT_THEME_SCHEDULE,
   customThemes: [],
   themeBanner: DEFAULT_THEME_BANNER,
+  inactivityAutoEnabled: true,
+  inactivityDeletionDays: 60,
+  inactivityReassignTarget: 'former_collaborator',
+  generalChatEnabled: true,
+  donationsEnabled: false,
+  donationProvider: 'wompi',
+  donationUrl: '',
+  donationMonthlyUrl: '',
+  donationDescription:
+    'Tu aporte sostiene reportajes de largo aliento, verificación independiente y cobertura regional desde el Tolima para toda Colombia.',
+  donationAmounts: [20000, 50000, 100000],
+  transparencyFundingText:
+    'Revista Digital Alternativa se financia mediante aportes voluntarios de lectoras y lectores, alianzas solidarias y trabajo periodístico autogestionado. No aceptamos pauta condicionada ni financiación de partidos políticos o conglomerados extractivos que comprometan nuestra independencia editorial.',
+  editorialConflictPolicy:
+    'Cada periodista y medio colaborador declara de forma voluntaria posibles conflictos de interés en sus piezas investigativas. Ninguna pauta o apoyo económico otorga derecho a vetar, corregir o suprimir contenidos periodísticos.',
 };
 
 export const DEFAULT_CATEGORIES: Array<Omit<Category, 'createdAt' | 'updatedAt'>> = [
@@ -250,11 +265,13 @@ export function sanitizeSiteUiTexts(raw?: Partial<SiteUiTexts>): Required<SiteUi
   };
 }
 
-function buildCleanSiteConfigPayload(source: Partial<SiteConfig>): Record<string, unknown> {
+export function buildCleanSiteConfigPayload(source: Partial<SiteConfig>): Record<string, unknown> {
   const rawName = (source.siteName || DEFAULT_SITE_CONFIG.siteName).trim().slice(0, 100);
   const safeName = rawName.length >= 2 ? rawName : DEFAULT_SITE_CONFIG.siteName;
   const rawColor = (source.primaryColor || DEFAULT_SITE_CONFIG.primaryColor).trim().slice(0, 20);
   const safeColor = rawColor.length >= 4 ? rawColor : DEFAULT_SITE_CONFIG.primaryColor;
+  const rawDays = typeof source.inactivityDeletionDays === 'number' ? Math.round(source.inactivityDeletionDays) : 60;
+  const safeDays = Math.max(30, Math.min(90, Number.isFinite(rawDays) ? rawDays : 60));
 
   return {
     siteName: safeName,
@@ -288,6 +305,36 @@ function buildCleanSiteConfigPayload(source: Partial<SiteConfig>): Record<string
     themeSchedule: sanitizeThemeSchedule(source.themeSchedule),
     customThemes: sanitizeCustomThemes(source.customThemes),
     themeBanner: sanitizeThemeBanner(source.themeBanner),
+    inactivityAutoEnabled:
+      source.inactivityAutoEnabled !== undefined ? Boolean(source.inactivityAutoEnabled) : true,
+    inactivityDeletionDays: safeDays,
+    inactivityReassignTarget:
+      source.inactivityReassignTarget === 'magazine' ? 'magazine' : 'former_collaborator',
+    generalChatEnabled:
+      source.generalChatEnabled !== undefined ? Boolean(source.generalChatEnabled) : true,
+    donationsEnabled: Boolean(source.donationsEnabled),
+    donationProvider:
+      source.donationProvider === 'payu' ||
+      source.donationProvider === 'mercadopago' ||
+      source.donationProvider === 'custom'
+        ? source.donationProvider
+        : 'wompi',
+    donationUrl: (source.donationUrl || '').slice(0, 500),
+    donationMonthlyUrl: (source.donationMonthlyUrl || '').slice(0, 500),
+    donationDescription: (source.donationDescription ?? DEFAULT_SITE_CONFIG.donationDescription ?? '').slice(0, 1200),
+    donationAmounts: Array.isArray(source.donationAmounts)
+      ? source.donationAmounts.filter((n) => typeof n === 'number' && n > 0).slice(0, 6)
+      : [20000, 50000, 100000],
+    transparencyFundingText: (
+      source.transparencyFundingText ??
+      DEFAULT_SITE_CONFIG.transparencyFundingText ??
+      ''
+    ).slice(0, 5000),
+    editorialConflictPolicy: (
+      source.editorialConflictPolicy ??
+      DEFAULT_SITE_CONFIG.editorialConflictPolicy ??
+      ''
+    ).slice(0, 5000),
     updatedAt: serverTimestamp(),
   };
 }

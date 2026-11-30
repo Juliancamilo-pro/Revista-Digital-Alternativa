@@ -1,6 +1,7 @@
 import type {
   CoverLayoutStyle,
   EditorialKind,
+  FactCheckStatus,
   HeaderStyleVariant,
   OutletType,
   PostStatus,
@@ -67,6 +68,10 @@ export const POST_ALLOWED_KEYS = [
   'accentColor',
   'paragraphIndent',
   'showTableOfContents',
+  'summary30s',
+  'factCheckStatus',
+  'regionTag',
+  'glossaryTerms',
   'blocks',
   'galleryItems',
   'corrections',
@@ -130,6 +135,13 @@ export const VALID_POST_STATUSES: PostStatus[] = [
   'scheduled',
   'published',
   'unpublished',
+];
+
+export const VALID_FACT_CHECK_STATUSES: FactCheckStatus[] = [
+  'verified',
+  'contrasted',
+  'opinion',
+  'developing',
 ];
 
 export const VALID_IDENTITY_TYPES: AuthorIdentityType[] = ['owner', 'magazine', 'collaborator'];
@@ -347,6 +359,18 @@ export function validatePostDocumentAgainstRules(
   if ('paragraphIndent' in data && typeof data.paragraphIndent !== 'boolean') errors.push('paragraphIndent debe ser bool');
   if ('showTableOfContents' in data && typeof data.showTableOfContents !== 'boolean') {
     errors.push('showTableOfContents debe ser bool');
+  }
+  if ('summary30s' in data && (typeof data.summary30s !== 'string' || data.summary30s.length > 800)) {
+    errors.push('summary30s supera 800 caracteres');
+  }
+  if ('factCheckStatus' in data && !VALID_FACT_CHECK_STATUSES.includes(data.factCheckStatus as FactCheckStatus)) {
+    errors.push('factCheckStatus inválido');
+  }
+  if ('regionTag' in data && (typeof data.regionTag !== 'string' || data.regionTag.length > 80)) {
+    errors.push('regionTag supera 80 caracteres');
+  }
+  if ('glossaryTerms' in data && (!Array.isArray(data.glossaryTerms) || data.glossaryTerms.length > 30)) {
+    errors.push('glossaryTerms supera 30 elementos');
   }
   if (!Array.isArray(data.blocks) || data.blocks.length > 80) {
     errors.push('blocks debe ser lista con máximo 80 bloques');
@@ -580,6 +604,10 @@ export function normalizeLegacyPostForRules(
   if (typeof rawData.accentColor === 'string' && rawData.accentColor.trim()) cleaned.accentColor = rawData.accentColor.trim().slice(0, 20);
   if (typeof rawData.paragraphIndent === 'boolean') cleaned.paragraphIndent = rawData.paragraphIndent;
   if (typeof rawData.showTableOfContents === 'boolean') cleaned.showTableOfContents = rawData.showTableOfContents;
+  if (typeof rawData.summary30s === 'string' && rawData.summary30s.trim()) cleaned.summary30s = rawData.summary30s.trim().slice(0, 800);
+  if (VALID_FACT_CHECK_STATUSES.includes(rawData.factCheckStatus as FactCheckStatus)) cleaned.factCheckStatus = rawData.factCheckStatus;
+  if (typeof rawData.regionTag === 'string' && rawData.regionTag.trim()) cleaned.regionTag = rawData.regionTag.trim().slice(0, 80);
+  if (Array.isArray(rawData.glossaryTerms) && rawData.glossaryTerms.length > 0) cleaned.glossaryTerms = rawData.glossaryTerms.slice(0, 30);
   if (Array.isArray(rawData.galleryItems) && rawData.galleryItems.length > 0) cleaned.galleryItems = rawData.galleryItems.slice(0, 30);
   if (Array.isArray(rawData.corrections) && rawData.corrections.length > 0) cleaned.corrections = rawData.corrections.slice(0, 30);
   if (Array.isArray(rawData.keyPoints) && rawData.keyPoints.length > 0) cleaned.keyPoints = rawData.keyPoints.slice(0, 10);

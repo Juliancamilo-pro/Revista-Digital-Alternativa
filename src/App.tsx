@@ -45,6 +45,48 @@ const ContactRectificationPage = lazy(() =>
 const FeedXmlPage = lazy(() => import('./components/StaticPages').then((m) => ({ default: m.FeedXmlPage })));
 const HowWeWorkPage = lazy(() => import('./components/StaticPages').then((m) => ({ default: m.HowWeWorkPage })));
 const LegalPage = lazy(() => import('./components/StaticPages').then((m) => ({ default: m.LegalPage })));
+const SupportPage = lazy(() =>
+  import('./components/SupportPage').then((m) => ({ default: m.SupportPage }))
+);
+const SecureTipDropboxPage = lazy(() =>
+  import('./components/SecureTipDropboxPage').then((m) => ({ default: m.SecureTipDropboxPage }))
+);
+const ChatFloatingWidget = lazy(() =>
+  import('./components/chat/ChatFloatingWidget').then((m) => ({ default: m.ChatFloatingWidget }))
+);
+
+const EditorialNotFoundView: React.FC = () => {
+  const { navigate } = useSite();
+  return (
+    <main className="max-w-3xl mx-auto px-4 sm:px-6 py-16 sm:py-24 text-center space-y-5 animate-fade-up">
+      <p className="font-display text-xs font-bold uppercase tracking-[0.18em] text-[var(--editorial-primary)]">
+        Archivo de la edición · Error 404
+      </p>
+      <h1 className="font-display text-4xl sm:text-6xl font-extrabold uppercase tracking-tight headline-balance">
+        Página no encontrada
+      </h1>
+      <p className="font-editorial text-base sm:text-lg text-[var(--editorial-muted)] max-w-xl mx-auto leading-relaxed">
+        La ruta solicitada no corresponde a ninguna sección o entrega publicada en la edición actual de la revista.
+      </p>
+      <div className="pt-3 flex flex-wrap items-center justify-center gap-3">
+        <button
+          type="button"
+          onClick={() => navigate('/')}
+          className="px-6 py-2.5 rounded-full bg-[var(--editorial-primary)] hover:bg-[var(--editorial-accent)] text-white font-display text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors"
+        >
+          Volver a portada
+        </button>
+        <button
+          type="button"
+          onClick={() => navigate('/buscar')}
+          className="px-6 py-2.5 rounded-full border border-[var(--editorial-border)] hover:border-[var(--editorial-primary)] text-[var(--editorial-ink)] font-display text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors"
+        >
+          Ir al buscador
+        </button>
+      </div>
+    </main>
+  );
+};
 
 const EditorialRouter: React.FC = () => {
   const { currentPath } = useSite();
@@ -54,7 +96,7 @@ const EditorialRouter: React.FC = () => {
   const pathname = currentPath.split('?')[0].replace(/\/+$/, '') || '/';
   const segments = pathname.split('/').filter(Boolean);
 
-  let view: React.ReactNode = <HomePage />;
+  let view: React.ReactNode = <EditorialNotFoundView />;
 
   if (pathname === '/' || segments.length === 0) {
     view = <HomePage />;
@@ -70,6 +112,10 @@ const EditorialRouter: React.FC = () => {
     view = <SearchPage />;
   } else if (segments[0] === 'tolima') {
     view = <TolimaHeritagePage />;
+  } else if (segments[0] === 'apoyar') {
+    view = <SupportPage />;
+  } else if (segments[0] === 'buzon-seguro') {
+    view = <SecureTipDropboxPage />;
   } else if (segments[0] === 'colaboradores') {
     view = <CollaboratorsPage />;
   } else if (segments[0] === 'unete') {
@@ -129,6 +175,9 @@ const EditorialRouter: React.FC = () => {
       <AuthModal />
       <OfflineIndicator />
       <ThemePreviewFloatingBar />
+      <Suspense fallback={null}>
+        <ChatFloatingWidget />
+      </Suspense>
 
       {needsRefresh && (
         <div

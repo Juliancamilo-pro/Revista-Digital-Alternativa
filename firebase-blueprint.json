@@ -188,6 +188,18 @@
         "themeSchedule": { "type": "array" },
         "customThemes": { "type": "array" },
         "themeBanner": { "type": "object" },
+        "inactivityAutoEnabled": { "type": "boolean" },
+        "inactivityDeletionDays": { "type": "number" },
+        "inactivityReassignTarget": { "type": "string", "enum": ["former_collaborator", "magazine"] },
+        "generalChatEnabled": { "type": "boolean" },
+        "donationsEnabled": { "type": "boolean" },
+        "donationProvider": { "type": "string", "enum": ["wompi", "payu", "mercadopago", "custom"] },
+        "donationUrl": { "type": "string", "maxLength": 500 },
+        "donationMonthlyUrl": { "type": "string", "maxLength": 500 },
+        "donationDescription": { "type": "string", "maxLength": 2000 },
+        "donationAmounts": { "type": "array" },
+        "transparencyFundingText": { "type": "string", "maxLength": 5000 },
+        "editorialConflictPolicy": { "type": "string", "maxLength": 5000 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["siteName", "primaryColor", "autoApproveCollaborators", "autoPublishCollaborators", "allowAnonymousComments", "commentModerationMode", "updatedAt"]
@@ -228,6 +240,13 @@
         "role": { "type": "string", "enum": ["admin", "collaborator", "reader"] },
         "status": { "type": "string", "enum": ["active", "pending", "suspended"] },
         "inviteHash": { "type": "string", "maxLength": 64 },
+        "protectedAccount": { "type": "boolean" },
+        "lastActivityAt": { "type": "string", "format": "date-time" },
+        "inactivityNotice30At": { "type": "string", "format": "date-time" },
+        "inactivityWarning7dAt": { "type": "string", "format": "date-time" },
+        "deletionScheduledFor": { "type": "string", "format": "date-time" },
+        "activityConsentAccepted": { "type": "boolean" },
+        "activityConsentAcceptedAt": { "type": "string", "maxLength": 60 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -286,6 +305,9 @@
         "status": { "type": "string", "enum": ["active", "pending", "suspended"] },
         "inviteHash": { "type": "string", "maxLength": 64 },
         "postCount": { "type": "number" },
+        "protectedAccount": { "type": "boolean" },
+        "lastActivityAt": { "type": "string", "format": "date-time" },
+        "inactivityStatus": { "type": "string", "enum": ["active", "notice_30d", "warning_7d", "pending_deletion", "protected"] },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -340,6 +362,8 @@
         "showAge": { "type": "boolean" },
         "showPoliticalAffiliation": { "type": "boolean" },
         "showPoliticalPartyLogo": { "type": "boolean" },
+        "activityConsentAccepted": { "type": "boolean" },
+        "activityConsentAcceptedAt": { "type": "string", "maxLength": 60 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "name", "outletType", "updatedAt"]
@@ -421,6 +445,10 @@
         "sensitiveWarning": { "type": "string", "maxLength": 300 },
         "sources": { "type": "array" },
         "seoDescription": { "type": "string", "maxLength": 320 },
+        "summary30s": { "type": "string", "maxLength": 600 },
+        "factCheckStatus": { "type": "string", "enum": ["none", "verified", "in_progress", "disputed"] },
+        "regionTag": { "type": "string", "maxLength": 80 },
+        "glossaryTerms": { "type": "array" },
         "commentsEnabled": { "type": "boolean" },
         "mediaUrl": { "type": "string", "maxLength": 400000 },
         "mediaSourceType": { "type": "string", "maxLength": 40 },
@@ -444,9 +472,25 @@
       },
       "required": ["id", "title", "slug", "type", "status", "featured", "breaking", "isSample", "categoryId", "categoryName", "categorySlug", "tags", "authorId", "authorName", "blocks", "readTimeMinutes", "viewCount", "commentCount", "createdAt", "updatedAt"]
     },
+    "PostRevision": {
+      "title": "PostRevision",
+      "description": "Immutable editorial snapshot revision under /posts/{postId}/revisions/{revId}.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "postId": { "type": "string", "maxLength": 128 },
+        "editorUid": { "type": "string", "maxLength": 128 },
+        "editorName": { "type": "string", "maxLength": 120 },
+        "title": { "type": "string", "maxLength": 220 },
+        "subtitle": { "type": "string", "maxLength": 500 },
+        "blocks": { "type": "array" },
+        "savedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "postId", "editorUid", "editorName", "title", "blocks", "savedAt"]
+    },
     "Comment": {
       "title": "Comment",
-      "description": "Moderated reader comment with nesting, likes, and reports.",
+      "description": "Moderated reader comment with nesting, likes, helpfulness, and reports.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 128 },
@@ -463,6 +507,7 @@
         "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
         "status": { "type": "string", "enum": ["approved", "pending", "hidden", "spam"] },
         "likesCount": { "type": "number" },
+        "helpfulCount": { "type": "number" },
         "reportCount": { "type": "number" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -471,12 +516,13 @@
     },
     "NewsletterSubscriber": {
       "title": "NewsletterSubscriber",
-      "description": "Email subscriber for editorial newsletter.",
+      "description": "Email subscriber for editorial newsletter with topic preferences.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 128 },
         "email": { "type": "string", "format": "email", "maxLength": 200 },
         "name": { "type": "string", "maxLength": 120 },
+        "topics": { "type": "array" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "email", "createdAt"]
@@ -542,6 +588,140 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "targetName", "createdAt"]
+    },
+    "BlockedCommenterUid": {
+      "title": "BlockedCommenterUid",
+      "description": "Direct UID block marker enforcing server-side comment bans.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "targetName": { "type": "string", "maxLength": 120 },
+        "reason": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "targetName", "createdAt"]
+    },
+    "DeletedCollaboratorTrash": {
+      "title": "DeletedCollaboratorTrash",
+      "description": "30-day admin-only recovery trash snapshot for inactive deleted collaborators.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "reason": { "type": "string", "maxLength": 200 },
+        "deletedAt": { "type": "string", "format": "date-time" },
+        "purgeAfter": { "type": "string", "format": "date-time" },
+        "userSnapshot": { "type": "object" },
+        "publicSnapshot": { "type": "object" },
+        "settingsSnapshot": { "type": "object" },
+        "reassignedPostIds": { "type": "array" },
+        "originalAuthorNames": { "type": "object" }
+      },
+      "required": ["uid", "displayName", "deletedAt", "purgeAfter"]
+    },
+    "UserNotification": {
+      "title": "UserNotification",
+      "description": "In-app notifications for editorial workflow, inactivity lifecycle, and chat mentions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "recipientUid": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["post_status", "comment_reply", "inactivity_30d", "inactivity_7d", "chat_mention", "system"] },
+        "title": { "type": "string", "maxLength": 160 },
+        "body": { "type": "string", "maxLength": 600 },
+        "linkPath": { "type": "string", "maxLength": 240 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "recipientUid", "type", "title", "body", "read", "createdAt"]
+    },
+    "ChatRoom": {
+      "title": "ChatRoom",
+      "description": "Internal newsroom chat room (editorial, general, announcements, dm).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["editorial", "general", "announcements", "dm"] },
+        "name": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 300 },
+        "participantUids": { "type": "array" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "lastMessageText": { "type": "string", "maxLength": 240 },
+        "lastMessageBy": { "type": "string", "maxLength": 120 },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "pinnedMessageId": { "type": "string", "maxLength": 128 },
+        "pinnedMessageText": { "type": "string", "maxLength": 240 },
+        "typingMap": { "type": "object" },
+        "readMap": { "type": "object" },
+        "mutedByUids": { "type": "array" },
+        "archivedByUids": { "type": "array" },
+        "folderTags": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "type", "name", "participantUids", "createdBy", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Real-time message inside /chat_rooms/{roomId}/messages/{messageId}.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "roomId": { "type": "string", "maxLength": 128 },
+        "senderUid": { "type": "string", "maxLength": 128 },
+        "senderName": { "type": "string", "maxLength": 120 },
+        "senderRole": { "type": "string", "enum": ["admin", "collaborator"] },
+        "senderAvatar": { "type": "string", "maxLength": 400000 },
+        "kind": { "type": "string", "enum": ["text", "image", "file", "audio", "article_card", "poll"] },
+        "text": { "type": "string", "maxLength": 4000 },
+        "mediaUrl": { "type": "string", "maxLength": 1000 },
+        "mediaName": { "type": "string", "maxLength": 200 },
+        "mediaMime": { "type": "string", "maxLength": 120 },
+        "audioDurationSec": { "type": "number" },
+        "replyToId": { "type": "string", "maxLength": 128 },
+        "replySnapshot": { "type": "object" },
+        "articleCard": { "type": "object" },
+        "poll": { "type": "object" },
+        "reactions": { "type": "object" },
+        "starredByUids": { "type": "array" },
+        "deletedForUids": { "type": "array" },
+        "deletedForAll": { "type": "boolean" },
+        "editedAt": { "type": "string", "format": "date-time" },
+        "readByUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "roomId", "senderUid", "senderName", "senderRole", "kind", "createdAt", "updatedAt"]
+    },
+    "EditorialTip": {
+      "title": "EditorialTip",
+      "description": "Confidential source tip submitted via /buzon-seguro (admin read only).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "subject": { "type": "string", "maxLength": 200 },
+        "details": { "type": "string", "maxLength": 5000 },
+        "contactAlias": { "type": "string", "maxLength": 120 },
+        "contactChannel": { "type": "string", "maxLength": 200 },
+        "evidenceNote": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["new", "reviewing", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "subject", "details", "status", "createdAt"]
+    },
+    "PollVote": {
+      "title": "PollVote",
+      "description": "Single-choice public reader poll vote per article poll block.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "postId": { "type": "string", "maxLength": 128 },
+        "pollId": { "type": "string", "maxLength": 128 },
+        "optionId": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "postId", "pollId", "optionId", "createdAt"]
     }
   },
   "firestore": {
@@ -609,6 +789,10 @@
       "schema": { "$ref": "#/entities/Post" },
       "description": "All editorial publications."
     },
+    "/posts/{postId}/revisions/{revId}": {
+      "schema": { "$ref": "#/entities/PostRevision" },
+      "description": "Editorial version snapshots for posts."
+    },
     "/comments/{commentId}": {
       "schema": { "$ref": "#/entities/Comment" },
       "description": "Moderated reader comments."
@@ -628,6 +812,34 @@
     "/blocked_commenters/{entryId}": {
       "schema": { "$ref": "#/entities/BlockedCommenter" },
       "description": "Blocked commenters list."
+    },
+    "/blocked_commenters_uids/{uid}": {
+      "schema": { "$ref": "#/entities/BlockedCommenterUid" },
+      "description": "Server-enforced blocked commenter UID index."
+    },
+    "/deleted_collaborators_trash/{uid}": {
+      "schema": { "$ref": "#/entities/DeletedCollaboratorTrash" },
+      "description": "Admin-only 30-day recovery trash for purged inactive collaborators."
+    },
+    "/user_notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/UserNotification" },
+      "description": "User-scoped notifications."
+    },
+    "/chat_rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/ChatRoom" },
+      "description": "Internal newsroom chat rooms."
+    },
+    "/chat_rooms/{roomId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Internal newsroom chat messages."
+    },
+    "/editorial_tips/{tipId}": {
+      "schema": { "$ref": "#/entities/EditorialTip" },
+      "description": "Confidential source dropbox submissions."
+    },
+    "/post_polls/{pollId}/votes/{voteId}": {
+      "schema": { "$ref": "#/entities/PollVote" },
+      "description": "Public reader votes on embedded article polls."
     }
   }
 }

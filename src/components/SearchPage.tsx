@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Clock, Headphones, Play, Search, SlidersHorizontal, Tag, X } from 'lucide-react';
+import { Clock, Headphones, Play, Search, SlidersHorizontal, Tag, User, X } from 'lucide-react';
 import { AudioTrackItem, useMediaPlayer } from '../context/MediaPlayerContext';
 import { useSite } from '../context/SiteContext';
 import { getEmbedUrl, sanitizeExternalUrl, toDate } from '../lib/utils';
@@ -11,6 +11,55 @@ interface SearchPageProps {
   initialCategorySlug?: string;
   initialTag?: string;
   initialSeriesSlug?: string;
+}
+
+function normalizeText(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+function levenshtein(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+  if (Math.abs(m - n) > 3) return Math.abs(m - n);
+  const dp = new Array<number>(n + 1);
+  for (let j = 0; j <= n; j++) dp[j] = j;
+  for (let i = 1; i <= m; i++) {
+    let prev = dp[0];
+    dp[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const temp = dp[j];
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[j] = Math.min(dp[j] + 1, dp[j - 1] + 1, prev + cost);
+      prev = temp;
+    }
+  }
+  return dp[n];
+}
+
+function highlightMatchReact(text: string, query: string): React.ReactNode {
+  const trimmed = query.trim();
+  if (!trimmed || trimmed.length < 2) return text;
+  const normText = normalizeText(text);
+  const normQuery = normalizeText(trimmed);
+  const idx = normText.indexOf(normQuery);
+  if (idx === -1) return text;
+  const before = text.slice(0, idx);
+  const match = text.slice(idx, idx + trimmed.length);
+  const after = text.slice(idx + trimmed.length);
+  return (
+    <>
+      {before}
+      <mark className="bg-[var(--editorial-primary)]/18 text-[var(--editorial-primary)] px-0.5 rounded-xs font-bold">
+        {match}
+      </mark>
+      {after}
+    </>
+  );
 }
 
 export const SearchPage: React.FC<SearchPageProps> = ({
@@ -47,6 +96,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
   const [categoryFilter, setCategoryFilter] = useState<string>(initialCategorySlug || 'all');
   const [authorFilter, setAuthorFilter] = useState<string>('all');
   const [dateFilter, setDateFilter] = useState<'all' | 'today' | '7d' | '30d' | '365d'>('all');
+  const [archiveMonth, setArchiveMonth] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'relevance' | 'date' | 'views'>('relevance');
   const [activeTag, setActiveTag] = useState<string>(initialTag || '');
 
@@ -65,6 +115,20 @@ export const SearchPage: React.FC<SearchPageProps> = ({
   const activeCategory = categories.find((c) => c.slug === categoryFilter);
   const activeSeries = seriesList.find((s) => s.slug === initialSeriesSlug);
 
+  const archiveMonths = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const p of publishedPosts) {
+      const d = toDate(p.publishedAt || p.createdAt);
+      if (Number.isNaN(d.getTime())) continue;
+      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      if (!map.has(ym)) {
+        const label = d.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' });
+        map.set(ym, label.charAt(0).toUpperCase() + label.slice(1));
+      }
+    }
+    return Array.from(map.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+  }, [publishedPosts]);
+
   const tagCloud = useMemo(() => {
     const counts = new Map<string, number>();
     for (const p of publishedPosts) {
@@ -76,37 +140,68 @@ export const SearchPage: React.FC<SearchPageProps> = ({
   }, [publishedPosts]);
 
   const suggestions = useMemo(() => {
-    const q = queryText.trim().toLowerCase();
-    if (q.length < 2) return [];
-    return publishedPosts
+    const q = normalizeText(queryText.trim());
+    if (q.length < 2) return { posts: [] as Post[], tags: [] as string[], authors: [] as { id: string; name: string }[] };
+
+    const posts = publishedPosts
       .filter(
         (p) =>
-          p.title.toLowerCase().includes(q) ||
-          p.authorName.toLowerCase().includes(q) ||
-          (p.tags || []).some((t) => t.toLowerCase().includes(q))
+          normalizeText(p.title).includes(q) ||
+          normalizeText(p.authorName).includes(q) ||
+          (p.tags || []).some((t) => normalizeText(t).includes(q))
       )
-      .slice(0, 5);
-  }, [queryText, publishedPosts]);
+      .slice(0, 4);
 
-  const results = useMemo(() => {
-    const q = queryText.trim().toLowerCase();
+    const tags = tagCloud
+      .map(([tag]) => tag)
+      .filter((t) => normalizeText(t).includes(q))
+      .slice(0, 3);
+
+    const seenAuthors = new Map<string, string>();
+    seenAuthors.set('owner', adminIdentities.owner.name);
+    seenAuthors.set('magazine', adminIdentities.magazine.name);
+    for (const col of collaborators) {
+      if (col.status === 'active') seenAuthors.set(col.uid, col.name);
+    }
+    const authors = Array.from(seenAuthors.entries())
+      .map(([id, name]) => ({ id, name }))
+      .filter((a) => normalizeText(a.name).includes(q))
+      .slice(0, 3);
+
+    return { posts, tags, authors };
+  }, [queryText, publishedPosts, tagCloud, collaborators, adminIdentities]);
+
+  const { results, usedFuzzy } = useMemo(() => {
+    const rawQ = queryText.trim();
+    const q = normalizeText(rawQ);
     const now = Date.now();
     const dayMs = 86400000;
+
+    const passesFacets = (p: Post) => {
+      if (typeFilter !== 'all' && p.type !== typeFilter) return false;
+      if (categoryFilter !== 'all' && p.categorySlug !== categoryFilter) return false;
+      if (activeSeries && p.seriesId !== activeSeries.id) return false;
+      if (authorFilter !== 'all' && p.authorId !== authorFilter && p.authorProfileId !== authorFilter) return false;
+      if (activeTag && !(p.tags || []).includes(activeTag)) return false;
+
+      const d = toDate(p.publishedAt || p.createdAt);
+      const pubTime = d.getTime();
+      if (dateFilter === 'today' && now - pubTime > dayMs) return false;
+      if (dateFilter === '7d' && now - pubTime > 7 * dayMs) return false;
+      if (dateFilter === '30d' && now - pubTime > 30 * dayMs) return false;
+      if (dateFilter === '365d' && now - pubTime > 365 * dayMs) return false;
+
+      if (archiveMonth !== 'all') {
+        const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        if (ym !== archiveMonth) return false;
+      }
+      return true;
+    };
 
     const scored: Array<{ post: Post; score: number }> = [];
 
     for (const p of publishedPosts) {
-      if (typeFilter !== 'all' && p.type !== typeFilter) continue;
-      if (categoryFilter !== 'all' && p.categorySlug !== categoryFilter) continue;
-      if (activeSeries && p.seriesId !== activeSeries.id) continue;
-      if (authorFilter !== 'all' && p.authorId !== authorFilter && p.authorProfileId !== authorFilter) continue;
-      if (activeTag && !(p.tags || []).includes(activeTag)) continue;
-
-      const pubTime = toDate(p.publishedAt || p.createdAt).getTime();
-      if (dateFilter === 'today' && now - pubTime > dayMs) continue;
-      if (dateFilter === '7d' && now - pubTime > 7 * dayMs) continue;
-      if (dateFilter === '30d' && now - pubTime > 30 * dayMs) continue;
-      if (dateFilter === '365d' && now - pubTime > 365 * dayMs) continue;
+      if (!passesFacets(p)) continue;
 
       if (!q) {
         scored.push({ post: p, score: 1 });
@@ -114,14 +209,40 @@ export const SearchPage: React.FC<SearchPageProps> = ({
       }
 
       let score = 0;
-      if (p.title.toLowerCase().includes(q)) score += 10;
-      if ((p.subtitle || '').toLowerCase().includes(q)) score += 5;
-      if (p.authorName.toLowerCase().includes(q)) score += 6;
-      if ((p.tags || []).some((t) => t.toLowerCase().includes(q))) score += 4;
-      const bodyText = (p.blocks || []).map((b) => b.text || '').join(' ').toLowerCase();
+      if (normalizeText(p.title).includes(q)) score += 10;
+      if (normalizeText(p.subtitle || '').includes(q)) score += 5;
+      if (normalizeText(p.authorName).includes(q)) score += 6;
+      if (normalizeText(p.summary30s || '').includes(q)) score += 4;
+      if (normalizeText(p.regionTag || '').includes(q)) score += 4;
+      if ((p.tags || []).some((t) => normalizeText(t).includes(q))) score += 4;
+      const bodyText = normalizeText((p.blocks || []).map((b) => b.text || '').join(' '));
       if (bodyText.includes(q)) score += 2;
 
       if (score > 0) scored.push({ post: p, score });
+    }
+
+    let fuzzy = false;
+    if (scored.length === 0 && q.length >= 4) {
+      const tokens = q.split(/\s+/).filter((t) => t.length >= 4);
+      for (const p of publishedPosts) {
+        if (!passesFacets(p)) continue;
+        const words = normalizeText(
+          `${p.title} ${p.authorName} ${(p.tags || []).join(' ')} ${p.regionTag || ''}`
+        )
+          .split(/[^a-z0-9]+/)
+          .filter((w) => w.length >= 4);
+
+        let fuzzyHits = 0;
+        for (const tok of tokens) {
+          if (words.some((w) => levenshtein(tok, w) <= 2)) {
+            fuzzyHits += 1;
+          }
+        }
+        if (fuzzyHits > 0) {
+          fuzzy = true;
+          scored.push({ post: p, score: fuzzyHits });
+        }
+      }
     }
 
     scored.sort((a, b) => {
@@ -140,7 +261,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
       );
     });
 
-    return scored.map((s) => s.post);
+    return { results: scored.map((s) => s.post), usedFuzzy: fuzzy };
   }, [
     publishedPosts,
     queryText,
@@ -150,6 +271,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
     authorFilter,
     activeTag,
     dateFilter,
+    archiveMonth,
     sortBy,
   ]);
 
@@ -167,9 +289,13 @@ export const SearchPage: React.FC<SearchPageProps> = ({
     setCategoryFilter('all');
     setAuthorFilter('all');
     setDateFilter('all');
+    setArchiveMonth('all');
     setActiveTag('');
     setSortBy('relevance');
   };
+
+  const hasSuggestions =
+    suggestions.posts.length > 0 || suggestions.tags.length > 0 || suggestions.authors.length > 0;
 
   return (
     <main className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
@@ -193,7 +319,6 @@ export const SearchPage: React.FC<SearchPageProps> = ({
         )}
       </header>
 
-      {/* Series Audio Playlist & Episode Order */}
       {activeSeries &&
         results.length > 0 &&
         (() => {
@@ -295,7 +420,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
               type="search"
               value={queryText}
               onChange={(e) => setQueryText(e.target.value)}
-              placeholder="Buscar por titular, texto, etiqueta, periodista o medio colaborador..."
+              placeholder="Buscar por titular, texto, región, etiqueta, periodista o medio..."
               aria-label="Buscar publicaciones"
               className="w-full px-3 py-3 bg-transparent text-sm sm:text-base text-[var(--editorial-ink)] placeholder:text-[var(--editorial-muted)]/70 focus:outline-none"
             />
@@ -311,24 +436,49 @@ export const SearchPage: React.FC<SearchPageProps> = ({
             )}
           </div>
 
-          {suggestions.length > 0 && (
+          {hasSuggestions && (
             <div className="mt-1.5 rounded-xl overflow-hidden border border-[var(--editorial-border)] bg-[var(--editorial-surface)] divide-y divide-[var(--editorial-border)] shadow-lg">
-              {suggestions.map((s) => (
+              {suggestions.posts.map((s) => (
                 <button
                   key={s.id}
                   type="button"
                   onClick={() => navigate(`/articulo/${s.slug}`)}
                   className="w-full text-left px-4 py-2.5 text-sm hover:bg-[var(--editorial-surface-subtle)] flex items-center justify-between gap-3 cursor-pointer"
                 >
-                  <span className="font-display font-bold text-[var(--editorial-ink)]">{s.title}</span>
-                  <span className="text-xs text-[var(--editorial-muted)] shrink-0">{s.authorName}</span>
+                  <span className="font-display font-bold text-[var(--editorial-ink)]">
+                    {highlightMatchReact(s.title, queryText)}
+                  </span>
+                  <span className="text-xs text-[var(--editorial-muted)] shrink-0">
+                    {highlightMatchReact(s.authorName, queryText)}
+                  </span>
+                </button>
+              ))}
+              {suggestions.tags.map((tag) => (
+                <button
+                  key={`tag_${tag}`}
+                  type="button"
+                  onClick={() => setActiveTag(tag)}
+                  className="w-full text-left px-4 py-2 text-xs hover:bg-[var(--editorial-surface-subtle)] flex items-center gap-2 cursor-pointer text-[var(--editorial-primary)] font-display font-bold uppercase"
+                >
+                  <Tag className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Etiqueta #{highlightMatchReact(tag, queryText)}</span>
+                </button>
+              ))}
+              {suggestions.authors.map((a) => (
+                <button
+                  key={`auth_${a.id}`}
+                  type="button"
+                  onClick={() => setAuthorFilter(a.id)}
+                  className="w-full text-left px-4 py-2 text-xs hover:bg-[var(--editorial-surface-subtle)] flex items-center gap-2 cursor-pointer text-[var(--editorial-ink)] font-display font-bold uppercase"
+                >
+                  <User className="w-3.5 h-3.5 text-[var(--editorial-primary)]" aria-hidden="true" />
+                  <span>Filtrar por autor/a: {highlightMatchReact(a.name, queryText)}</span>
                 </button>
               ))}
             </div>
           )}
         </div>
 
-        {/* Format quick chips */}
         <div className="flex flex-wrap items-center gap-2">
           {(
             [
@@ -399,6 +549,20 @@ export const SearchPage: React.FC<SearchPageProps> = ({
           </select>
 
           <select
+            aria-label="Archivo por mes y año"
+            value={archiveMonth}
+            onChange={(e) => setArchiveMonth(e.target.value)}
+            className="px-3.5 py-2 rounded-full bg-[var(--editorial-paper)] border border-[var(--editorial-border)] text-xs font-display font-bold uppercase text-[var(--editorial-ink)] cursor-pointer focus:outline-none focus:border-[var(--editorial-primary)]"
+          >
+            <option value="all">Archivo (todos los meses)</option>
+            {archiveMonths.map(([ym, label]) => (
+              <option key={ym} value={ym}>
+                {label}
+              </option>
+            ))}
+          </select>
+
+          <select
             aria-label="Ordenar resultados"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as 'relevance' | 'date' | 'views')}
@@ -421,10 +585,16 @@ export const SearchPage: React.FC<SearchPageProps> = ({
         </div>
       </div>
 
-      {/* Results Count */}
-      <p className="text-xs font-display font-bold uppercase tracking-widest text-[var(--editorial-muted)] font-tabular">
-        {results.length} {results.length === 1 ? 'publicación encontrada' : 'publicaciones encontradas'}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs font-display font-bold uppercase tracking-widest text-[var(--editorial-muted)] font-tabular">
+          {results.length} {results.length === 1 ? 'publicación encontrada' : 'publicaciones encontradas'}
+        </p>
+        {usedFuzzy && (
+          <p className="text-xs text-[var(--editorial-muted)]">
+            Mostrando coincidencias aproximadas para <strong>«{queryText.trim()}»</strong>.
+          </p>
+        )}
+      </div>
 
       {results.length === 0 ? (
         <EmptyState
@@ -462,7 +632,6 @@ export const SearchPage: React.FC<SearchPageProps> = ({
         </div>
       )}
 
-      {/* Tag Cloud */}
       {tagCloud.length > 0 && (
         <section className="pt-8 border-t border-[var(--editorial-border)] space-y-3">
           <h2 className="font-display text-lg font-extrabold uppercase tracking-wider flex items-center gap-2 text-[var(--editorial-ink)]">

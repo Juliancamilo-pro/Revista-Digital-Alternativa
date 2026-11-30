@@ -1,0 +1,222 @@
+import React, { useMemo, useState } from 'react';
+import { doc, deleteDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { CheckCircle2, Clock, Copy, Edit3, EyeOff, FileEdit, Search } from 'lucide-react';
+import { db } from '../../lib/firebase';
+import { buildCleanDuplicatePostPayload, generateId } from '../../lib/utils';
+import { Post, PostStatus } from '../../types/editorial';
+import { EditorialButton, EmptyState, editorialInputClass } from '../ui/EditorialPrimitives';
+
+interface CollabPostsTabProps {
+  myPosts: Post[];
+  authorUid: string;
+  onEditPost: (post: Post | null) => void;
+  onNavigate: (path: string) => void;
+  onError: (msg: string) => void;
+}
+
+function renderPostStatusBadge(status: PostStatus) {
+  const map: Record<PostStatus, { label: string; cls: string; Icon: typeof CheckCircle2 }> = {
+    published: {
+      label: 'Publicada',
+      cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-600/30',
+      Icon: CheckCircle2,
+    },
+    in_review: {
+      label: 'En revisión',
+      cls: 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/35',
+      Icon: Clock,
+    },
+    draft: {
+      label: 'Borrador',
+      cls: 'bg-[var(--editorial-surface-subtle)] text-[var(--editorial-muted)] border-[var(--editorial-border)]',
+      Icon: FileEdit,
+    },
+    scheduled: {
+      label: 'Programada',
+      cls: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30',
+      Icon: Clock,
+    },
+    unpublished: {
+      label: 'Retirada',
+      cls: 'bg-neutral-500/15 text-[var(--editorial-muted)] border-[var(--editorial-border)]',
+      Icon: EyeOff,
+    },
+  };
+  const cfg = map[status] || map.draft;
+  const Icon = cfg.Icon;
+  return (
+    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-display font-bold uppercase tracking-wider ${cfg.cls}`}>
+      <Icon className="w-3 h-3" aria-hidden="true" />
+      <span>{cfg.label}</span>
+    </span>
+  );
+}
+
+export const CollabPostsTab: React.FC<CollabPostsTabProps> = ({
+  myPosts,
+  authorUid,
+  onEditPost,
+  onNavigate,
+  onError,
+}) => {
+  const [postQuery, setPostQuery] = useState('');
+  const [postStatusFilter, setPostStatusFilter] = useState<'all' | PostStatus>('all');
+
+  const filteredPosts = useMemo(() => {
+    const q = postQuery.trim().toLowerCase();
+    return myPosts.filter((p) => {
+      if (postStatusFilter !== 'all' && p.status !== postStatusFilter) return false;
+      if (!q) return true;
+      return `${p.title} ${p.categoryName} ${p.type}`.toLowerCase().includes(q);
+    });
+  }, [myPosts, postQuery, postStatusFilter]);
+
+  const handleDuplicatePost = async (source: Post) => {
+    onError('');
+    try {
+      const newId = generateId('post');
+      const payload = buildCleanDuplicatePostPayload(
+        source,
+        newId,
+        {
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        },
+        {
+          authorId: authorUid,
+          authorProfileId: authorUid,
+          authorIdentityType: 'collaborator',
+          authorVerified: true,
+        }
+      );
+      await setDoc(doc(db, 'posts', newId), payload);
+    } catch {
+      onError('No se pudo duplicar la publicación.');
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      {myPosts.length > 0 && (
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="relative flex-1">
+            <Search
+              className="w-4 h-4 text-[var(--editorial-muted)] absolute left-3.5 top-1/2 -translate-y-1/2"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={postQuery}
+              onChange={(e) => setPostQuery(e.target.value)}
+              placeholder="Filtrar tus publicaciones por título, categoría o formato..."
+              className={`${editorialInputClass} !pl-10`}
+            />
+          </div>
+          <select
+            aria-label="Filtrar por estado"
+            value={postStatusFilter}
+            onChange={(e) => setPostStatusFilter(e.target.value as 'all' | PostStatus)}
+            className={`${editorialInputClass} sm:w-56`}
+          >
+            <option value="all">Todos los estados</option>
+            <option value="published">Publicadas</option>
+            <option value="in_review">En revisión</option>
+            <option value="draft">Borradores</option>
+            <option value="scheduled">Programadas</option>
+            <option value="unpublished">Retiradas</option>
+          </select>
+        </div>
+      )}
+
+      {myPosts.length === 0 ? (
+        <EmptyState
+          icon={<Edit3 className="w-6 h-6" />}
+          kicker="Tu escritorio editorial"
+          title="Todavía no tienes publicaciones"
+          description="Redacta crónicas, reportajes, columnas o entregas multimedia con el editor por bloques."
+          action={<EditorialButton onClick={() => onEditPost(null)}>Crear primera publicación</EditorialButton>}
+        />
+      ) : filteredPosts.length === 0 ? (
+        <EmptyState
+          icon={<Search className="w-6 h-6" />}
+          title="Sin coincidencias"
+          description="No hay entregas que coincidan con el filtro aplicado."
+          action={
+            <EditorialButton
+              variant="secondary"
+              onClick={() => {
+                setPostQuery('');
+                setPostStatusFilter('all');
+              }}
+            >
+              Limpiar filtros
+            </EditorialButton>
+          }
+        />
+      ) : (
+        <div className="overflow-x-auto rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)]">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-[var(--editorial-border)] bg-[var(--editorial-surface-subtle)] font-display text-xs uppercase tracking-wider text-[var(--editorial-muted)]">
+              <tr>
+                <th className="px-4 py-3">Titular</th>
+                <th className="px-4 py-3">Formato</th>
+                <th className="px-4 py-3">Estado</th>
+                <th className="px-4 py-3 text-right">Lecturas</th>
+                <th className="px-4 py-3 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--editorial-border)]">
+              {filteredPosts.map((p) => (
+                <tr key={p.id} className="hover:bg-[var(--editorial-surface-subtle)]/60 transition-colors">
+                  <td className="px-4 py-3 font-semibold max-w-sm">
+                    <button
+                      type="button"
+                      onClick={() => onNavigate(`/articulo/${p.slug}`)}
+                      className="text-left hover:text-[var(--editorial-primary)] cursor-pointer text-[var(--editorial-ink)]"
+                    >
+                      {p.title}
+                    </button>
+                  </td>
+                  <td className="px-4 py-3 text-xs uppercase font-display text-[var(--editorial-muted)]">{p.type}</td>
+                  <td className="px-4 py-3">{renderPostStatusBadge(p.status)}</td>
+                  <td className="px-4 py-3 text-right font-tabular">{(p.viewCount || 0).toLocaleString('es-CO')}</td>
+                  <td className="px-4 py-3 text-right space-x-2.5 whitespace-nowrap">
+                    <button
+                      type="button"
+                      onClick={() => onEditPost(p)}
+                      className="text-xs font-display font-bold uppercase hover:text-[var(--editorial-primary)] cursor-pointer"
+                    >
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDuplicatePost(p)}
+                      className="inline-flex items-center gap-1 text-xs font-display font-bold uppercase text-[var(--editorial-muted)] hover:text-[var(--editorial-primary)] cursor-pointer"
+                    >
+                      <Copy className="w-3 h-3" aria-hidden="true" />
+                      <span>Duplicar</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        onError('');
+                        try {
+                          await deleteDoc(doc(db, 'posts', p.id));
+                        } catch {
+                          onError('No se pudo eliminar la publicación.');
+                        }
+                      }}
+                      className="text-xs font-display font-bold uppercase text-red-600 hover:underline cursor-pointer"
+                    >
+                      Eliminar
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+};

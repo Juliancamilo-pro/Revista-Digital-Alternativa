@@ -13,10 +13,18 @@ import {
 import { downloadTextFile, generateId, generateRssXml, generateSitemapXml, sanitizeExternalUrl } from '../lib/utils';
 import { ThemeFooterBorder } from './themes/ThemeFooterBorder';
 
+const NEWSLETTER_TOPICS = [
+  'Investigación',
+  'Tolima y territorio',
+  'Cultura y Pódcast',
+  'Análisis laboral y social',
+] as const;
+
 export const Footer: React.FC = () => {
   const { siteConfig, categories, publishedPosts, readingMode, navigate } = useSite();
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
+  const [selectedTopics, setSelectedTopics] = useState<string[]>(['Investigación', 'Tolima y territorio']);
   const [websiteTrap, setWebsiteTrap] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
@@ -52,10 +60,12 @@ export const Footer: React.FC = () => {
     setSubmitting(true);
     try {
       const id = generateId('sub');
+      const cleanTopics = selectedTopics.slice(0, 15);
       await setDoc(doc(db, 'newsletter_subscribers', id), {
         id,
         email: cleanEmail,
         name: name.trim().slice(0, 120),
+        ...(cleanTopics.length > 0 ? { topics: cleanTopics } : {}),
         createdAt: serverTimestamp(),
       });
       markActionCooldown('newsletter');
@@ -202,6 +212,16 @@ export const Footer: React.FC = () => {
                 </a>
               </li>
               <li>
+                <a href="/apoyar" onClick={(e) => { e.preventDefault(); navigate('/apoyar'); }} className="hover:text-white font-semibold text-amber-200 transition-colors">
+                  Apoyar el medio
+                </a>
+              </li>
+              <li>
+                <a href="/buzon-seguro" onClick={(e) => { e.preventDefault(); navigate('/buzon-seguro'); }} className="hover:text-white transition-colors">
+                  Buzón seguro de pistas
+                </a>
+              </li>
+              <li>
                 <a href="/contacto" onClick={(e) => { e.preventDefault(); navigate('/contacto'); }} className="hover:text-white transition-colors">
                   Contacto y rectificaciones
                 </a>
@@ -260,6 +280,31 @@ export const Footer: React.FC = () => {
                 placeholder="tu@correo.org"
                 className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-900 border border-neutral-700 text-sm text-white placeholder:text-neutral-500 focus:outline-none focus:border-[var(--editorial-primary)]"
               />
+              <fieldset className="space-y-1.5 pt-1">
+                <legend className="text-[11px] font-display uppercase tracking-wider text-neutral-400">
+                  Temas de interés
+                </legend>
+                <div className="grid grid-cols-2 gap-1.5 text-[11px] text-neutral-300">
+                  {NEWSLETTER_TOPICS.map((topic) => {
+                    const checked = selectedTopics.includes(topic);
+                    return (
+                      <label key={topic} className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setSelectedTopics((prev) =>
+                              prev.includes(topic) ? prev.filter((t) => t !== topic) : [...prev, topic]
+                            )
+                          }
+                          className="accent-[var(--editorial-primary)]"
+                        />
+                        <span className="truncate">{topic}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
               <button
                 type="submit"
                 disabled={submitting}

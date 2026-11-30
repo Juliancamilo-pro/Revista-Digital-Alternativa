@@ -2,12 +2,15 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Camera,
+  CheckCheck,
+  Clock,
   Headphones,
   Newspaper,
   Pause,
   Play,
   TrendingUp,
   Users,
+  X,
   Zap,
 } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -20,6 +23,7 @@ import { HomepageSectionConfig, Post, PostType } from '../types/editorial';
 import { ArticleCard } from './ArticleCard';
 import { EditorialImage } from './EditorialImage';
 import { EditorialHomeSkeleton } from './EditorialSkeletons';
+import { TolimaColombiaMap, matchesPostRegion } from './TolimaColombiaMap';
 import { TricolorHairline } from './TolimaAccents';
 import { ThemeCornerOrnaments, ThemeHeadingIcon } from './themes/ThemeOrnaments';
 import { ThemeSectionDivider } from './themes/ThemeSectionDivider';
@@ -46,6 +50,18 @@ export const HomePage: React.FC = () => {
 
   const [feedTypeFilter, setFeedTypeFilter] = useState<'all' | PostType>('all');
   const [feedCatFilter, setFeedCatFilter] = useState<string>('all');
+  const [quickReadOnly, setQuickReadOnly] = useState(false);
+  const [regionFilter, setRegionFilter] = useState<string | null>(null);
+  const [catchupDismissed, setCatchupDismissed] = useState(false);
+  const [seenPostIds, setSeenPostIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('revista_seen_posts_v1');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
   const [hasExpandedFeed, setHasExpandedFeed] = useState(false);
   const [visibleCount, setVisibleCount] = useState(() => (isDataSaverActive ? 6 : 9));
 
@@ -54,6 +70,18 @@ export const HomePage: React.FC = () => {
       setVisibleCount(isDataSaverActive ? 6 : 9);
     }
   }, [isDataSaverActive, hasExpandedFeed]);
+
+  const markPostsAsSeen = (ids: string[]) => {
+    setSeenPostIds((prev) => {
+      const merged = Array.from(new Set([...prev, ...ids])).slice(-200);
+      try {
+        localStorage.setItem('revista_seen_posts_v1', JSON.stringify(merged));
+      } catch {
+        // Ignorar si almacenamiento local no está disponible
+      }
+      return merged;
+    });
+  };
 
   const orderedSections = useMemo(() => {
     return [...(siteConfig.homepageSections || [])]
@@ -176,10 +204,18 @@ export const HomePage: React.FC = () => {
     return cards.slice(0, 8);
   }, [adminIdentities, collaborators]);
 
+  const missedPosts = useMemo(() => {
+    if (catchupDismissed || publishedPosts.length === 0) return [];
+    const seenSet = new Set(seenPostIds);
+    return publishedPosts.filter((p) => !seenSet.has(p.id)).slice(0, 4);
+  }, [publishedPosts, seenPostIds, catchupDismissed]);
+
   const filteredFeed = useMemo(() => {
     const filtered = publishedPosts.filter((p) => {
       if (feedTypeFilter !== 'all' && p.type !== feedTypeFilter) return false;
       if (feedCatFilter !== 'all' && p.categorySlug !== feedCatFilter) return false;
+      if (quickReadOnly && (p.readTimeMinutes || 5) > 4) return false;
+      if (regionFilter && !matchesPostRegion(p, regionFilter)) return false;
       return true;
     });
     return filtered.sort((a, b) => {
@@ -188,7 +224,7 @@ export const HomePage: React.FC = () => {
       }
       return 0;
     });
-  }, [publishedPosts, feedTypeFilter, feedCatFilter]);
+  }, [publishedPosts, feedTypeFilter, feedCatFilter, quickReadOnly, regionFilter]);
 
   const uiTexts = siteConfig.uiTexts;
   const dailyStripLabel = uiTexts?.dailyStripLabel || 'Edición del día';
@@ -317,7 +353,7 @@ export const HomePage: React.FC = () => {
                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
                   />
                   {heroPost.coverCredit && (
-                    <span className="absolute bottom-3 right-3 px-2.5 py-1 rounded-full bg-black/75 backdrop-blur-xs text-[11px] text-white font-display tracking-wide">
+                    <span className="absolute bottom-3 right-3 px-2.5 py-1 rounded-md bg-black/75 backdrop-blur-xs text-[11px] text-white font-display tracking-wide">
                       {heroPost.coverCredit}
                     </span>
                   )}
@@ -593,11 +629,12 @@ export const HomePage: React.FC = () => {
                   </a>
                   <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-3">
                     <div className="space-y-2.5">
-                      <div className="flex items-center gap-2 text-xs font-display font-bold uppercase tracking-widest text-[var(--editorial-primary)]">
-                        <span className="font-tabular px-2 py-0.5 rounded-full bg-[var(--editorial-primary)]/10">
-                          #01 Más leída
+                      <div className="flex flex-wrap items-center gap-2 text-xs font-display font-bold uppercase tracking-widest text-[var(--editorial-primary)]">
+                        <span className="font-tabular">#01 Más leída</span>
+                        <span aria-hidden="true" className="text-[var(--editorial-muted)]/60">
+                          ·
                         </span>
-                        <span>{topRead.categoryName}</span>
+                        <span className="text-[var(--editorial-muted)]">{topRead.categoryName}</span>
                       </div>
                       <h3 className="font-display text-2xl sm:text-[1.75rem] font-extrabold leading-tight headline-balance text-[var(--editorial-ink)]">
                         <a
@@ -1073,7 +1110,7 @@ export const HomePage: React.FC = () => {
               }
             />
 
-            {/* Chips de formato */}
+            {/* Chips de formato y filtros rápidos */}
             <div className="flex flex-wrap items-center gap-2">
               {(
                 [
@@ -1094,6 +1131,20 @@ export const HomePage: React.FC = () => {
                   {label}
                 </FilterChip>
               ))}
+              <FilterChip
+                active={quickReadOnly}
+                onClick={() => setQuickReadOnly((v) => !v)}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Clock className="w-3 h-3" aria-hidden="true" />
+                  <span>Lectura rápida ≤ 4 min</span>
+                </span>
+              </FilterChip>
+              {regionFilter && (
+                <FilterChip active onClick={() => setRegionFilter(null)}>
+                  <span>Región: {regionFilter} ×</span>
+                </FilterChip>
+              )}
             </div>
 
             {filteredFeed.length === 0 ? (
@@ -1101,13 +1152,15 @@ export const HomePage: React.FC = () => {
                 icon={<Newspaper className="w-6 h-6" />}
                 kicker="Sin coincidencias"
                 title="No encontramos entregas con estos filtros"
-                description="Prueba seleccionando otro formato o volviendo a mostrar todas las categorías del archivo."
+                description="Prueba seleccionando otro formato, quitando el filtro territorial o volviendo a mostrar todas las categorías del archivo."
                 action={
                   <EditorialButton
                     variant="secondary"
                     onClick={() => {
                       setFeedTypeFilter('all');
                       setFeedCatFilter('all');
+                      setQuickReadOnly(false);
+                      setRegionFilter(null);
                     }}
                   >
                     Limpiar filtros
@@ -1224,10 +1277,81 @@ export const HomePage: React.FC = () => {
                       </EditorialButton>
                     </div>
                   )}
+
+                  <TolimaColombiaMap
+                    compact
+                    posts={publishedPosts}
+                    selectedRegion={regionFilter}
+                    onSelectRegion={(reg) => setRegionFilter(reg)}
+                  />
                 </div>
               </motion.section>
 
               <ThemeSectionDivider />
+              {renderSection(sec)}
+            </React.Fragment>
+          );
+        }
+        if (idx === 0) {
+          return (
+            <React.Fragment key={sec.id}>
+              {missedPosts.length > 0 && (
+                <section
+                  aria-label="Lo que te perdiste"
+                  className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-4 sm:p-5 space-y-3 shadow-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--editorial-border)] pb-2.5">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-display font-bold uppercase tracking-widest">
+                      <span className="text-[var(--editorial-primary)]">Lo que te perdiste</span>
+                      <span aria-hidden="true" className="text-[var(--editorial-muted)]/60">
+                        ·
+                      </span>
+                      <span className="font-tabular text-[var(--editorial-muted)]">
+                        {missedPosts.length} entregas recientes sin revisar
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => markPostsAsSeen(publishedPosts.map((p) => p.id))}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-[var(--editorial-border)] hover:border-[var(--editorial-primary)] text-[11px] font-display font-bold uppercase tracking-wider text-[var(--editorial-ink)] cursor-pointer transition-colors"
+                      >
+                        <CheckCheck className="w-3.5 h-3.5 text-[var(--editorial-primary)]" aria-hidden="true" />
+                        <span>Marcar al día</span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Ocultar resumen de novedades"
+                        onClick={() => setCatchupDismissed(true)}
+                        className="p-1.5 rounded-full text-[var(--editorial-muted)] hover:text-[var(--editorial-ink)] cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    {missedPosts.map((post) => (
+                      <a
+                        key={post.id}
+                        href={`/articulo/${post.slug}`}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          markPostsAsSeen([post.id]);
+                          navigate(`/articulo/${post.slug}`);
+                        }}
+                        className="group rounded-xl border border-[var(--editorial-border)] bg-[var(--editorial-paper)] p-3 space-y-1 hover:border-[var(--editorial-primary)] transition-colors block"
+                      >
+                        <p className="font-display text-[10px] font-bold uppercase tracking-wider text-[var(--editorial-primary)] truncate">
+                          {post.categoryName} · {post.readTimeMinutes} min
+                        </p>
+                        <p className="font-display text-sm font-bold leading-snug text-[var(--editorial-ink)] group-hover:text-[var(--editorial-primary)] line-clamp-2 transition-colors">
+                          {post.title}
+                        </p>
+                      </a>
+                    ))}
+                  </div>
+                </section>
+              )}
               {renderSection(sec)}
             </React.Fragment>
           );

@@ -247,6 +247,13 @@ export interface ThemeBannerConfig {
   countdownTarget?: 'none' | 'christmas' | 'new_year';
 }
 
+export type FactCheckStatus = 'verified' | 'contrasted' | 'opinion' | 'developing';
+
+export interface GlossaryTerm {
+  term: string;
+  definition: string;
+}
+
 export interface SiteConfig {
   siteName: string;
   tagline: string;
@@ -283,6 +290,21 @@ export interface SiteConfig {
   themeSchedule?: ThemeScheduleEntry[];
   customThemes?: EditorialThemeDefinition[];
   themeBanner?: ThemeBannerConfig;
+  // Phase 2: Inactivity Lifecycle (30-90 days, default 60)
+  inactivityAutoEnabled?: boolean;
+  inactivityDeletionDays?: number;
+  inactivityReassignTarget?: 'former_collaborator' | 'magazine';
+  // Phase 3: Redaction Chat
+  generalChatEnabled?: boolean;
+  // Phase 4: Reader Support & Transparency
+  donationsEnabled?: boolean;
+  donationProvider?: 'wompi' | 'payu' | 'mercadopago' | 'custom';
+  donationUrl?: string;
+  donationMonthlyUrl?: string;
+  donationDescription?: string;
+  donationAmounts?: number[];
+  transparencyFundingText?: string;
+  editorialConflictPolicy?: string;
   updatedAt?: unknown;
 }
 
@@ -311,6 +333,12 @@ export interface UserAccount {
   role: UserRole;
   status: AccountStatus;
   inviteHash?: string;
+  lastActivityAt?: unknown;
+  protectedAccount?: boolean;
+  inactivityNotice30At?: unknown;
+  inactivityWarning7dAt?: unknown;
+  deletionScheduledFor?: unknown;
+  activityConsentAcceptedAt?: string;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -367,6 +395,9 @@ export interface CollaboratorPublic extends CollaboratorPrivacyFlags {
   directoryHidden?: boolean;
   directoryFeatured?: boolean;
   directoryOrder?: number;
+  lastActivityAt?: unknown;
+  protectedAccount?: boolean;
+  inactivityStatus?: 'active' | 'notice_30d' | 'warning_7d' | 'deleted';
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -397,6 +428,9 @@ export interface CollaboratorSettings extends CollaboratorPrivacyFlags {
   publicEmail?: string;
   location?: string;
   topics?: string[];
+  lastActivityAt?: unknown;
+  activityConsentAccepted?: boolean;
+  activityConsentAcceptedAt?: string;
   updatedAt?: unknown;
 }
 
@@ -504,7 +538,8 @@ export type ContentBlockType =
   | 'metrics'
   | 'context_box'
   | 'speaker_quote'
-  | 'carousel';
+  | 'carousel'
+  | 'poll';
 
 export interface TimelineEntry {
   date: string;
@@ -582,6 +617,9 @@ export interface ContentBlock {
   afterLabel?: string;
   metricItems?: MetricItem[];
   carouselItems?: GalleryItem[];
+  pollId?: string;
+  pollQuestion?: string;
+  pollOptions?: string[];
 }
 
 export interface Post {
@@ -617,6 +655,10 @@ export interface Post {
   accentColor?: string;
   paragraphIndent?: boolean;
   showTableOfContents?: boolean;
+  summary30s?: string;
+  factCheckStatus?: FactCheckStatus;
+  regionTag?: string;
+  glossaryTerms?: GlossaryTerm[];
   blocks: ContentBlock[];
   galleryItems?: GalleryItem[];
   corrections?: CorrectionEntry[];
@@ -656,6 +698,18 @@ export interface PostRevision {
   blocks: ContentBlock[];
 }
 
+export interface PostRevisionFirestore {
+  id: string;
+  postId: string;
+  savedByUid: string;
+  savedByName: string;
+  label: string;
+  title: string;
+  subtitle?: string;
+  blocks: ContentBlock[];
+  createdAt?: unknown;
+}
+
 export interface CommentItem {
   id: string;
   postId: string;
@@ -671,6 +725,7 @@ export interface CommentItem {
   text: string;
   status: 'approved' | 'pending' | 'hidden' | 'spam';
   likesCount: number;
+  helpfulCount?: number;
   reportCount: number;
   createdAt?: unknown;
   updatedAt?: unknown;
@@ -680,6 +735,7 @@ export interface NewsletterSubscriber {
   id: string;
   email: string;
   name?: string;
+  topics?: string[];
   createdAt?: unknown;
 }
 
@@ -724,3 +780,123 @@ export interface BlockedCommenter {
   reason?: string;
   createdAt?: unknown;
 }
+
+export interface DeletedCollaboratorTrash {
+  uid: string;
+  name: string;
+  email: string;
+  outletType: OutletType;
+  reason: string;
+  reassignedPostsCount: number;
+  reassignTarget: 'former_collaborator' | 'magazine';
+  deletedByUid: string;
+  deletedAt?: unknown;
+  purgeAfter?: unknown;
+  snapshotUser?: Record<string, unknown>;
+  snapshotPublic?: Record<string, unknown>;
+  snapshotSettings?: Record<string, unknown>;
+}
+
+export interface UserNotification {
+  id: string;
+  recipientUid: string;
+  type: 'inactivity_30d' | 'inactivity_7d' | 'editorial_review' | 'chat_mention' | 'system';
+  title: string;
+  body: string;
+  actionPath?: string;
+  read: boolean;
+  readAt?: unknown;
+  createdAt?: unknown;
+}
+
+export type ChatRoomType = 'editorial' | 'dm' | 'general' | 'announcements';
+
+export interface ChatRoom {
+  id: string;
+  type: ChatRoomType;
+  title: string;
+  description?: string;
+  participantUids: string[];
+  participantNames?: Record<string, string>;
+  participantAvatars?: Record<string, string>;
+  pinnedMessageId?: string;
+  pinnedPreview?: string;
+  lastMessageText?: string;
+  lastMessageSenderUid?: string;
+  lastMessageSenderName?: string;
+  lastMessageAt?: unknown;
+  unreadBy?: Record<string, number>;
+  typingBy?: Record<string, number>;
+  mutedBy?: string[];
+  archivedBy?: string[];
+  blockedPairs?: Record<string, boolean>;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface ChatReplySnapshot {
+  messageId: string;
+  senderName: string;
+  textPreview: string;
+}
+
+export interface ChatPollData {
+  question: string;
+  options: string[];
+  votes?: Record<string, number>;
+}
+
+export interface ChatSharedArticleCard {
+  postId: string;
+  slug: string;
+  title: string;
+  status: PostStatus;
+  categoryName: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  roomId: string;
+  senderUid: string;
+  senderName: string;
+  senderRole: 'admin' | 'collaborator';
+  senderAvatar?: string;
+  kind: 'text' | 'image' | 'pdf' | 'audio' | 'article_card' | 'poll';
+  text: string;
+  mediaUrl?: string;
+  mediaName?: string;
+  mediaDurationSec?: number;
+  replyToId?: string;
+  replySnapshot?: ChatReplySnapshot;
+  articleCard?: ChatSharedArticleCard;
+  pollData?: ChatPollData;
+  reactions?: Record<string, string[]>;
+  readBy?: string[];
+  starredBy?: string[];
+  deletedForUids?: string[];
+  deletedForAll?: boolean;
+  folderTags?: string[];
+  editedAt?: unknown;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface EditorialTip {
+  id: string;
+  subject: string;
+  details: string;
+  region?: string;
+  contactOptional?: string;
+  attachmentNote?: string;
+  status: 'new' | 'reviewing' | 'archived';
+  createdAt?: unknown;
+}
+
+export interface PollVote {
+  id: string;
+  pollId: string;
+  postId: string;
+  optionIndex: number;
+  createdAt?: unknown;
+}
+

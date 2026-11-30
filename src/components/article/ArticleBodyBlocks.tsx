@@ -1,6 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { collection, doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
 import {
   AlertTriangle,
+  BarChart2,
+  Check,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -8,8 +11,9 @@ import {
   Info,
   Quote,
 } from 'lucide-react';
-import { parseMediaUrlMeta, sanitizeExternalUrl } from '../../lib/utils';
-import { ContentBlock } from '../../types/editorial';
+import { db } from '../../lib/firebase';
+import { generateId, parseMediaUrlMeta, sanitizeExternalUrl } from '../../lib/utils';
+import { ContentBlock, PollVote } from '../../types/editorial';
 import { EditorialImage } from '../EditorialImage';
 import type { LightboxSlide } from '../media/GalleryLightbox';
 import { SmartEmbedPlayer } from '../media/SmartEmbedPlayer';
@@ -194,7 +198,140 @@ const CarouselBlock: React.FC<{ block: ContentBlock }> = ({ block }) => {
   );
 };
 
+const PollBlock: React.FC<{ block: ContentBlock; postId?: string }> = ({ block, postId }) => {
+  const options = (block.pollOptions || []).map((o) => o.trim()).filter(Boolean);
+  const pollId = (block.pollId || block.id || '').trim();
+  const storageKey = `revista_poll_${pollId}`;
+
+  const [votes, setVotes] = useState<PollVote[]>([]);
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(() => {
+    if (typeof window === 'undefined' || !pollId) return null;
+    const raw = localStorage.getItem(storageKey);
+    if (raw === null) return null;
+    const n = Number(raw);
+    return Number.isInteger(n) && n >= 0 ? n : null;
+  });
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  useEffect(() => {
+    if (!pollId || !postId) return;
+    const unsub = onSnapshot(
+      collection(db, 'post_polls', pollId, 'votes'),
+      (snap) => {
+        setVotes(snap.docs.map((d) => d.data() as PollVote));
+      },
+      () => undefined
+    );
+    return () => unsub();
+  }, [pollId, postId]);
+
+  if (!block.pollQuestion?.trim() || options.length < 2 || !pollId) return null;
+
+  const totalVotes = votes.length;
+  const hasVoted = selectedIndex !== null;
+
+  const handleVote = async (optionIndex: number) => {
+    if (!postId || hasVoted || submitting) return;
+    setSubmitting(true);
+    setErrorMsg('');
+    try {
+      const voteId = generateId('vote');
+      await setDoc(doc(db, 'post_polls', pollId, 'votes', voteId), {
+        id: voteId,
+        pollId,
+        postId,
+        optionIndex,
+        createdAt: serverTimestamp(),
+      });
+      setSelectedIndex(optionIndex);
+      try {
+        localStorage.setItem(storageKey, String(optionIndex));
+      } catch {
+        // ignore storage quota
+      }
+    } catch {
+      setErrorMsg('No se pudo registrar tu voto en este momento.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <aside
+      aria-label={`Encuesta: ${block.pollQuestion}`}
+      className="my-8 rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-5 sm:p-6 space-y-4 shadow-xs"
+    >
+      <div className="space-y-1">
+        <p className="inline-flex items-center gap-1.5 font-display text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--editorial-primary)]">
+          <BarChart2 className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Encuesta lectora</span>
+        </p>
+        <h3 className="font-display text-xl sm:text-2xl font-extrabold leading-snug text-[var(--editorial-ink)]">
+          {block.pollQuestion}
+        </h3>
+      </div>
+
+      <div className="space-y-2.5">
+        {options.map((opt, idx) => {
+          const count = votes.filter((v) => v.optionIndex === idx).length;
+          const pct = totalVotes > 0 ? Math.round((count / totalVotes) * 100) : 0;
+          const isChosen = selectedIndex === idx;
+          return (
+            <button
+              key={idx}
+              type="button"
+              disabled={!postId || hasVoted || submitting}
+              onClick={() => handleVote(idx)}
+              className={`relative w-full text-left rounded-xl border overflow-hidden px-4 py-3 transition-colors ${
+                isChosen
+                  ? 'border-[var(--editorial-primary)] bg-[var(--editorial-primary)]/[0.06]'
+                  : 'border-[var(--editorial-border)] bg-[var(--editorial-paper)] hover:border-[var(--editorial-primary)]/60'
+              } ${!postId || hasVoted ? 'cursor-default' : 'cursor-pointer'}`}
+            >
+              {hasVoted && (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-y-0 left-0 bg-[var(--editorial-primary)]/12 transition-[width] duration-300"
+                  style={{ width: `${pct}%` }}
+                />
+              )}
+              <span className="relative flex items-center justify-between gap-3 text-sm font-editorial">
+                <span className="inline-flex items-center gap-2 font-medium text-[var(--editorial-ink)]">
+                  {isChosen && <Check className="w-4 h-4 text-[var(--editorial-primary)] shrink-0" aria-hidden="true" />}
+                  <span>{opt}</span>
+                </span>
+                {hasVoted && (
+                  <span className="font-display text-xs font-bold font-tabular text-[var(--editorial-ink)] shrink-0">
+                    {pct}% ({count})
+                  </span>
+                )}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {errorMsg && <p className="text-xs text-red-600 font-display">{errorMsg}</p>}
+
+      <div className="flex items-center justify-between text-xs text-[var(--editorial-muted)] font-display uppercase tracking-wider pt-1 border-t border-[var(--editorial-border)]">
+        <span className="font-tabular">
+          {totalVotes} {totalVotes === 1 ? 'voto registrado' : 'votos registrados'}
+        </span>
+        <span>
+          {!postId
+            ? 'Vista previa (voto activo al publicar)'
+            : hasVoted
+            ? 'Tu participación fue registrada'
+            : 'Haz clic en una opción para votar'}
+        </span>
+      </div>
+    </aside>
+  );
+};
+
 interface ArticleBodyBlocksProps {
+  postId?: string;
   blocks: ContentBlock[];
   paragraphIndent?: boolean;
   resolvedAuthorName: string;
@@ -204,6 +341,7 @@ interface ArticleBodyBlocksProps {
 }
 
 export const ArticleBodyBlocks: React.FC<ArticleBodyBlocksProps> = ({
+  postId,
   blocks,
   paragraphIndent,
   resolvedAuthorName,
@@ -604,6 +742,8 @@ export const ArticleBodyBlocks: React.FC<ArticleBodyBlocksProps> = ({
               </div>
             );
           }
+          case 'poll':
+            return <PollBlock key={block.id} block={block} postId={postId} />;
           default:
             return null;
         }

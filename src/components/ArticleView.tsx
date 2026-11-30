@@ -15,69 +15,53 @@ import {
 import {
   AlertTriangle,
   ArrowLeft,
+  BookMarked,
   Bookmark,
   BookOpen,
   Check,
   ChevronDown,
   ChevronUp,
-  Clock,
   Copy,
-  Download,
   ExternalLink,
-  Eye,
   FileText,
-  Headphones,
   History,
   List,
   ListChecks,
-  Maximize2,
   Pause,
-  Play,
-  Quote,
-  RotateCcw,
-  RotateCw,
-  Share2,
-  Square,
   Volume2,
-  VolumeX,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useDataSaver } from '../context/DataSaverContext';
 import { AudioTrackItem, useMediaPlayer } from '../context/MediaPlayerContext';
 import { FontSizeScale, useSite } from '../context/SiteContext';
-import { checkActionCooldown, generateSpamChallenge, markActionCooldown } from '../lib/appCheck';
 import { db } from '../lib/firebase';
 import { inspectMediaUrl } from '../lib/mediaEmbeds';
 import { loadVisitedArticle, saveVisitedArticle } from '../lib/offlineCache';
 import {
   buildShareLinks,
-  formatDateEs,
   formatDateKey,
-  formatSecondsToTimestamp,
   generateId,
-  getEditorialKindLabel,
   getEmbedUrl,
   parseMediaUrlMeta,
   sanitizeExternalUrl,
   toDate,
 } from '../lib/utils';
-import { CollaboratorPublic, GalleryItem, Post } from '../types/editorial';
+import { CollaboratorPublic, Post } from '../types/editorial';
 import { ArticleBodyBlocks, renderInlineText } from './article/ArticleBodyBlocks';
+import { ArticleHeader } from './article/ArticleHeader';
+import { ArticleMediaStage } from './article/ArticleMediaStage';
+import { ArticleReportModal } from './article/ArticleReportModal';
+import { ArticleShareBar } from './article/ArticleShareBar';
 import { ArticleCard } from './ArticleCard';
 import { AuthorDossierCard } from './AuthorDossierCard';
-import { EditorialImage } from './EditorialImage';
 import { EditorialArticleSkeleton } from './EditorialSkeletons';
 import { GalleryLightbox, LightboxSlide } from './media/GalleryLightbox';
-import { SmartEmbedPlayer } from './media/SmartEmbedPlayer';
 import {
   EditorialButton,
-  EditorialModal,
   EditorialNotice,
   EmptyState,
   SectionHeader,
-  editorialInputClass,
 } from './ui/EditorialPrimitives';
-import { VerifiedBadge } from './VerifiedBadge';
 
 const CommentsSection = lazy(() =>
   import('./CommentsSection').then((m) => ({ default: m.CommentsSection }))
@@ -245,29 +229,16 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
 
   const [scrollProgress, setScrollProgress] = useState(0);
   const [copied, setCopied] = useState(false);
-  const [showSharePreview, setShowSharePreview] = useState(false);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
   const [standaloneLightbox, setStandaloneLightbox] = useState<LightboxSlide | null>(null);
   const [infographicOpen, setInfographicOpen] = useState(false);
   const [transcriptOpen, setTranscriptOpen] = useState(false);
+  const [glossaryOpen, setGlossaryOpen] = useState(true);
   const [videoStartSec, setVideoStartSec] = useState<number | undefined>(undefined);
   const [quoteShare, setQuoteShare] = useState<{ text: string; author?: string } | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
-
-  // Report modal state + antispam
-  const [reportOpen, setReportOpen] = useState(false);
-  const [reportReason, setReportReason] = useState('Información inexacta o descontextualizada');
-  const [reportDetails, setReportDetails] = useState('');
-  const [reportName, setReportName] = useState('');
-  const [reportEmail, setReportEmail] = useState('');
-  const [reportHoneypot, setReportHoneypot] = useState('');
-  const [reportChallengeSeed, setReportChallengeSeed] = useState(0);
-  const reportChallenge = useMemo(() => generateSpamChallenge(), [reportChallengeSeed]);
-  const [reportChallengeAns, setReportChallengeAns] = useState('');
-  const [reportSubmitting, setReportSubmitting] = useState(false);
-  const [reportErr, setReportErr] = useState('');
-  const [reportDone, setReportDone] = useState('');
 
   // Speech synthesis state
   const [speechStatus, setSpeechStatus] = useState<'idle' | 'playing' | 'paused'>('idle');
@@ -306,6 +277,7 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
     };
   }, [setReadingMode]);
 
+  // Meta SEO, Canonical y JSON-LD NewsArticle
   useEffect(() => {
     if (!post) return;
     const prevTitle = document.title;
@@ -314,7 +286,8 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
     const cleanCover = post.coverImage
       ? sanitizeExternalUrl(parseMediaUrlMeta(post.coverImage).cleanUrl)
       : '';
-    const pageUrl = typeof window !== 'undefined' ? window.location.href : '';
+    const canonicalUrl =
+      typeof window !== 'undefined' ? `${window.location.origin}/articulo/${post.slug}` : '';
 
     const updates: Array<[string, string]> = [
       ['meta[name="description"]', desc],
@@ -323,7 +296,7 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
       ['meta[name="twitter:title"]', `${post.title} – ${siteConfig.siteName}`],
       ['meta[name="twitter:description"]', desc],
     ];
-    if (pageUrl) updates.push(['meta[property="og:url"]', pageUrl]);
+    if (canonicalUrl) updates.push(['meta[property="og:url"]', canonicalUrl]);
     if (cleanCover) {
       updates.push(['meta[property="og:image"]', cleanCover]);
       updates.push(['meta[name="twitter:image"]', cleanCover]);
@@ -336,13 +309,74 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
       return { el, prev };
     });
 
+    // Canonical link
+    let createdCanonical = false;
+    let canonicalEl = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+    const prevCanonicalHref = canonicalEl?.getAttribute('href') || '';
+    if (canonicalUrl) {
+      if (!canonicalEl) {
+        canonicalEl = document.createElement('link');
+        canonicalEl.rel = 'canonical';
+        document.head.appendChild(canonicalEl);
+        createdCanonical = true;
+      }
+      canonicalEl.href = canonicalUrl;
+    }
+
+    // Dynamic JSON-LD NewsArticle
+    const ldScript = document.createElement('script');
+    ldScript.type = 'application/ld+json';
+    ldScript.id = 'article-news-jsonld';
+    const publishedIso = toDate(post.publishedAt || post.createdAt).toISOString();
+    const modifiedIso = toDate(post.updatedAt || post.publishedAt || post.createdAt).toISOString();
+    ldScript.text = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'NewsArticle',
+      headline: post.title,
+      description: desc,
+      datePublished: publishedIso,
+      dateModified: modifiedIso,
+      ...(cleanCover ? { image: [cleanCover] } : {}),
+      mainEntityOfPage: canonicalUrl || undefined,
+      author: {
+        '@type': 'Person',
+        name: post.authorName,
+      },
+      publisher: {
+        '@type': 'Organization',
+        name: siteConfig.siteName,
+      },
+      articleSection: post.categoryName,
+      inLanguage: 'es-CO',
+    });
+    document.head.appendChild(ldScript);
+
     return () => {
       document.title = prevTitle;
       prevValues.forEach(({ el, prev }) => {
         if (el) el.setAttribute('content', prev);
       });
+      if (createdCanonical && canonicalEl?.parentNode) {
+        canonicalEl.parentNode.removeChild(canonicalEl);
+      } else if (canonicalEl && prevCanonicalHref) {
+        canonicalEl.href = prevCanonicalHref;
+      }
+      if (ldScript.parentNode) {
+        ldScript.parentNode.removeChild(ldScript);
+      }
     };
-  }, [post?.title, post?.seoDescription, post?.subtitle, post?.coverImage, siteConfig.siteName, siteConfig.tagline]);
+  }, [
+    post?.id,
+    post?.slug,
+    post?.title,
+    post?.seoDescription,
+    post?.subtitle,
+    post?.coverImage,
+    post?.authorName,
+    post?.categoryName,
+    siteConfig.siteName,
+    siteConfig.tagline,
+  ]);
 
   useEffect(() => {
     if (!post || post.status !== 'published') return;
@@ -466,6 +500,7 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
     const fullText = [
       post.title,
       post.subtitle || '',
+      post.summary30s || '',
       ...(post.keyPoints || []),
       ...post.blocks
         .filter(
@@ -493,7 +528,7 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
     const voices = window.speechSynthesis.getVoices();
     const esVoice = voices.find((v) => v.lang.startsWith('es'));
     if (esVoice) utterance.voice = esVoice;
-    utterance.lang = esVoice?.lang || 'es-ES';
+    utterance.lang = esVoice?.lang || 'es-CO';
     utterance.rate = speechRate;
     utterance.onend = () => setSpeechStatus('idle');
     utterance.onerror = () => setSpeechStatus('idle');
@@ -530,70 +565,6 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
     }
   };
 
-  const handleReportSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setReportErr('');
-    setReportDone('');
-    if (reportHoneypot.trim()) {
-      setReportDone('Denuncia enviada al equipo de administración para revisión.');
-      return;
-    }
-    const cd = checkActionCooldown(`report_${post.id}`, 30000);
-    if (!cd.allowed) {
-      setReportErr(`Espera ${cd.remainingSec} segundos antes de enviar otro reporte.`);
-      return;
-    }
-    const cleanName = reportName.trim().slice(0, 120);
-    const cleanEmail = reportEmail.trim().slice(0, 200);
-    const cleanDetails = reportDetails.trim().slice(0, 3000);
-    if (cleanName.length < 2) {
-      setReportErr('Ingresa tu nombre (mínimo 2 caracteres).');
-      return;
-    }
-    if (cleanEmail.length < 5 || !cleanEmail.includes('@')) {
-      setReportErr('Ingresa un correo electrónico válido.');
-      return;
-    }
-    if (cleanDetails.length < 5) {
-      setReportErr('Describe el motivo del reporte con al menos 5 caracteres.');
-      return;
-    }
-    if (!firebaseUser && Number(reportChallengeAns.trim()) !== reportChallenge.expectedAnswer) {
-      setReportErr('Verifica la respuesta de control antispam.');
-      return;
-    }
-
-    setReportSubmitting(true);
-    try {
-      const id = generateId('rep');
-      await setDoc(doc(db, 'reports_and_rectifications', id), {
-        id,
-        type: 'denuncia',
-        postId: post.id,
-        postTitle: post.title.slice(0, 220),
-        reporterName: cleanName,
-        reporterEmail: cleanEmail,
-        reason: reportReason.slice(0, 200),
-        details: cleanDetails,
-        status: 'pending',
-        createdAt: serverTimestamp(),
-      });
-      markActionCooldown(`report_${post.id}`);
-      setReportDone('Denuncia enviada al equipo de administración para revisión.');
-      setReportDetails('');
-      setReportChallengeAns('');
-      setReportChallengeSeed((n) => n + 1);
-      setTimeout(() => {
-        setReportOpen(false);
-        setReportDone('');
-      }, 1500);
-    } catch {
-      setReportErr('No se pudo enviar el reporte en este momento. Intenta nuevamente.');
-    } finally {
-      setReportSubmitting(false);
-    }
-  };
-
   const relatedPosts = publishedPosts
     .filter((p) => p.id !== post.id && (p.categoryId === post.categoryId || p.tags.some((t) => post.tags.includes(t))))
     .slice(0, 3);
@@ -624,8 +595,6 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
     ? collabProfile.avatarUrl || post.authorAvatar
     : undefined;
 
-  const coverLayout = post.coverLayout || 'full';
-  const headerStyle = post.headerStyle || 'classic';
   const customAccentStyle =
     post.accentColor && /^#[0-9a-fA-F]{3,8}$/.test(post.accentColor)
       ? ({
@@ -633,11 +602,6 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
           '--editorial-accent': post.accentColor,
         } as React.CSSProperties)
       : undefined;
-
-  const kindLabel = getEditorialKindLabel(post.editorialKind);
-  const showDistinctKind =
-    Boolean(kindLabel) &&
-    kindLabel.trim().toLowerCase() !== (post.categoryName || '').trim().toLowerCase();
 
   const isThisAudioPlaying = Boolean(
     currentTrack && currentTrack.postId === post.id && globalAudioPlaying
@@ -682,6 +646,11 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
     } else {
       setVideoStartSec(sec);
     }
+  };
+
+  const scrollToFootnote = (num: string | number) => {
+    const el = document.getElementById(`nota-${num}`);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
   return (
@@ -731,9 +700,7 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
                 ? 'Programada'
                 : post.status === 'unpublished'
                 ? 'Despublicada'
-                : post.status === 'draft'
-                ? 'Borrador'
-                : 'Requiere corrección'}
+                : 'Borrador'}
             </p>
             <p className="mt-1">
               Esta publicación no es visible para lectores externos mientras permanezca fuera de edición pública.
@@ -741,725 +708,66 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
           </EditorialNotice>
         )}
 
-        {/* Encabezado y variantes de portada */}
-        {coverLayout === 'overlay' && post.coverImage && post.type !== 'video' ? (
-          <header className="relative rounded-3xl overflow-hidden bg-[#111111] text-white min-h-[420px] flex items-end p-6 sm:p-10 shadow-xl">
-            <EditorialImage
-              src={post.coverImage}
-              alt={post.coverAlt || post.title}
-              fallbackTitle={post.title}
-              fallbackCategory={post.categoryName}
-              priority
-              sensitive={post.sensitiveContent}
-              sensitiveWarning={post.sensitiveWarning}
-              wrapperClassName="absolute inset-0"
-              className="w-full h-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/65 to-black/25 pointer-events-none" />
-            <div className="relative z-10 max-w-3xl space-y-3">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-display font-bold uppercase tracking-widest">
-                <a
-                  href={`/categoria/${post.categorySlug}`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    navigate(`/categoria/${post.categorySlug}`);
-                  }}
-                  className="px-2.5 py-0.5 rounded-full bg-[var(--editorial-primary)] text-white hover:opacity-90"
-                >
-                  {post.categoryName}
-                </a>
-                {showDistinctKind && <span className="text-neutral-200">{kindLabel}</span>}
-                {post.seriesTitle && <span className="text-neutral-300">· {post.seriesTitle}</span>}
-              </div>
-              <h1 className="font-display text-3xl sm:text-5xl font-extrabold leading-[1.03] tracking-tight headline-balance">
-                {post.title}
-              </h1>
-              {post.subtitle && (
-                <p className="text-base sm:text-xl text-neutral-200 leading-relaxed font-editorial">
-                  {post.subtitle}
-                </p>
-              )}
-            </div>
-          </header>
-        ) : (
-          <header
-            className={
-              headerStyle === 'editorial'
-                ? 'rounded-3xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-6 sm:p-9 shadow-xs'
-                : headerStyle === 'minimal'
-                ? 'text-center max-w-3xl mx-auto'
-                : 'max-w-4xl mx-auto'
-            }
-          >
-            <div
-              className={
-                coverLayout === 'compact' && post.coverImage && post.type !== 'video'
-                  ? 'grid grid-cols-1 md:grid-cols-12 gap-6 items-center'
-                  : ''
-              }
-            >
-              <div
-                className={
-                  coverLayout === 'compact' && post.coverImage && post.type !== 'video' ? 'md:col-span-7' : ''
-                }
-              >
-                <div
-                  className={`flex flex-wrap items-center gap-2 text-xs font-display font-bold uppercase tracking-[0.12em] text-[var(--editorial-primary)] ${
-                    headerStyle === 'minimal' ? 'justify-center' : ''
-                  }`}
-                >
-                  <a
-                    href={`/categoria/${post.categorySlug}`}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      navigate(`/categoria/${post.categorySlug}`);
-                    }}
-                    className="hover:underline"
-                  >
-                    {post.categoryName}
-                  </a>
-                  {showDistinctKind && (
-                    <>
-                      <span aria-hidden="true" className="text-[var(--editorial-muted)]/60">
-                        ·
-                      </span>
-                      <span className="text-[var(--editorial-muted)]">{kindLabel}</span>
-                    </>
-                  )}
-                  {post.seriesTitle && (
-                    <>
-                      <span aria-hidden="true" className="text-[var(--editorial-muted)]/60">
-                        ·
-                      </span>
-                      <a
-                        href={`/serie/${encodeURIComponent(post.seriesTitle.toLowerCase())}`}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          navigate('/buscar');
-                        }}
-                        className="text-[var(--editorial-ink)] hover:underline"
-                      >
-                        {post.seriesTitle}
-                      </a>
-                    </>
-                  )}
-                </div>
+        <ArticleHeader
+          post={post}
+          resolvedAuthorName={resolvedAuthorName}
+          resolvedAuthorAvatar={resolvedAuthorAvatar}
+          authorTargetId={authorTargetId}
+          verified={verified}
+          wasSignificantlyUpdated={wasSignificantlyUpdated}
+          fontSize={fontSize}
+          setFontSize={setFontSize}
+          readingMode={readingMode}
+          setReadingMode={setReadingMode}
+          isSaved={isSaved}
+          onBookmarkClick={handleBookmarkClick}
+          speechStatus={speechStatus}
+          speechRate={speechRate}
+          setSpeechRate={setSpeechRate}
+          onToggleSpeech={handleToggleSpeech}
+          onStopSpeech={handleStopSpeech}
+          onNavigate={navigate}
+          onOpenInfographic={() => setInfographicOpen(true)}
+        />
 
-                <h1 className="mt-3 font-display text-3xl sm:text-5xl lg:text-[3.35rem] font-extrabold leading-[1.03] tracking-tight headline-balance text-[var(--editorial-ink)]">
-                  {post.title}
-                </h1>
-
-                {post.subtitle && (
-                  <p className="mt-4 text-lg sm:text-xl text-[var(--editorial-muted)] leading-relaxed font-editorial">
-                    {post.subtitle}
-                  </p>
-                )}
-              </div>
-
-              {coverLayout === 'compact' && post.coverImage && post.type !== 'video' && (
-                <figure className="md:col-span-5">
-                  <div className="aspect-[4/3] rounded-2xl overflow-hidden bg-neutral-900 shadow-md border border-[var(--editorial-border)]">
-                    <EditorialImage
-                      src={post.coverImage}
-                      alt={post.coverAlt || post.title}
-                      fallbackTitle={post.title}
-                      fallbackCategory={post.categoryName}
-                      priority
-                      sensitive={post.sensitiveContent}
-                      sensitiveWarning={post.sensitiveWarning}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  {(post.coverAlt || post.coverCredit) && (
-                    <figcaption className="mt-1.5 text-[11px] text-[var(--editorial-muted)] italic">
-                      {post.coverAlt || post.coverCredit}
-                    </figcaption>
-                  )}
-                </figure>
-              )}
-            </div>
-          </header>
-        )}
-
-        {/* Firma y barra de herramientas de lectura */}
-        <div className="max-w-4xl mx-auto mt-6 py-4 border-y border-[var(--editorial-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-full overflow-hidden bg-[var(--editorial-surface-subtle)] shrink-0 ring-2 ring-[var(--editorial-primary)]/20 flex items-center justify-center">
-              {resolvedAuthorAvatar ? (
-                <EditorialImage
-                  src={resolvedAuthorAvatar}
-                  alt={resolvedAuthorName}
-                  fallbackTitle={resolvedAuthorName}
-                  allowInDataSaver
-                />
-              ) : (
-                <span className="font-display text-base font-extrabold text-[var(--editorial-ink)]">
-                  {resolvedAuthorName.slice(0, 1).toUpperCase()}
-                </span>
-              )}
-            </div>
-            <div>
-              <a
-                href={`/colaborador/${authorTargetId}`}
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigate(`/colaborador/${authorTargetId}`);
-                }}
-                className="inline-flex items-center gap-1.5 font-display text-base font-bold uppercase tracking-wide hover:text-[var(--editorial-primary)] text-[var(--editorial-ink)] transition-colors"
-              >
-                <span>{resolvedAuthorName}</span>
-                {verified && <VerifiedBadge size="xs" />}
-              </a>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--editorial-muted)]">
-                <span>Publicado: {formatDateEs(post.publishedAt || post.createdAt, true)}</span>
-                {wasSignificantlyUpdated && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span className="text-[var(--editorial-ink)] font-medium">
-                      Actualizado: {formatDateEs(post.updatedAt, true)}
-                    </span>
-                  </>
-                )}
-                <span aria-hidden="true">·</span>
-                <span className="inline-flex items-center gap-1 font-tabular">
-                  <Clock className="w-3 h-3" aria-hidden="true" />
-                  {post.readTimeMinutes} min
-                </span>
-                <span aria-hidden="true">·</span>
-                <span className="inline-flex items-center gap-1 font-tabular">
-                  <Eye className="w-3 h-3" aria-hidden="true" />
-                  {(post.viewCount || 0).toLocaleString('es-CO')} lecturas
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center rounded-full overflow-hidden border border-[var(--editorial-border)] bg-[var(--editorial-surface)]">
-              {(['sm', 'md', 'lg', 'xl'] as FontSizeScale[]).map((s, idx) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => setFontSize(s)}
-                  aria-label={`Tamaño de letra ${s}`}
-                  className={`px-2.5 py-1.5 text-xs font-display font-bold cursor-pointer transition-colors ${
-                    fontSize === s
-                      ? 'bg-[var(--editorial-ink)] text-[var(--editorial-paper)]'
-                      : 'text-[var(--editorial-muted)] hover:text-[var(--editorial-ink)]'
-                  }`}
-                >
-                  {['A-', 'A', 'A+', 'A++'][idx]}
-                </button>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setReadingMode(!readingMode)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-xs font-display font-bold uppercase tracking-wider cursor-pointer transition-colors ${
-                readingMode
-                  ? 'bg-[var(--editorial-ink)] text-[var(--editorial-paper)] border-[var(--editorial-ink)]'
-                  : 'border-[var(--editorial-border)] bg-[var(--editorial-surface)] hover:border-[var(--editorial-primary)]'
-              }`}
-            >
-              <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Modo lectura</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleBookmarkClick}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-xs font-display font-bold uppercase tracking-wider cursor-pointer transition-colors ${
-                isSaved
-                  ? 'border-[var(--editorial-primary)] text-[var(--editorial-primary)] bg-[var(--editorial-primary)]/10'
-                  : 'border-[var(--editorial-border)] bg-[var(--editorial-surface)] hover:border-[var(--editorial-primary)]'
-              }`}
-            >
-              <Bookmark className="w-3.5 h-3.5" fill={isSaved ? 'currentColor' : 'none'} aria-hidden="true" />
-              <span>{isSaved ? 'Guardado' : 'Guardar'}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Barra de lectura en voz alta */}
-        <div className="max-w-4xl mx-auto mt-4 rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Volume2 className="w-4 h-4 text-[var(--editorial-primary)] shrink-0" aria-hidden="true" />
-            <span className="font-display text-xs font-bold uppercase tracking-wider text-[var(--editorial-ink)]">
-              Versión en audio (lectura en voz alta)
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <select
-              aria-label="Velocidad de lectura en voz alta"
-              value={speechRate}
-              onChange={(e) => setSpeechRate(Number(e.target.value))}
-              className="px-2.5 py-1 rounded-full text-xs font-tabular border border-[var(--editorial-border)] bg-[var(--editorial-paper)] text-[var(--editorial-ink)]"
-            >
-              <option value={0.85}>0.85x</option>
-              <option value={1}>1.0x</option>
-              <option value={1.25}>1.25x</option>
-              <option value={1.5}>1.5x</option>
-            </select>
-            <EditorialButton variant="ink" size="sm" onClick={handleToggleSpeech}>
-              {speechStatus === 'playing' ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-              <span>{speechStatus === 'playing' ? 'Pausar' : speechStatus === 'paused' ? 'Reanudar' : 'Escuchar'}</span>
-            </EditorialButton>
-            {speechStatus !== 'idle' && (
-              <button
-                type="button"
-                onClick={handleStopSpeech}
-                aria-label="Detener audio"
-                className="p-2 rounded-full border border-[var(--editorial-border)] text-[var(--editorial-muted)] hover:text-red-600 cursor-pointer"
-              >
-                <Square className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Portada completa o infografía ampliable */}
-        {coverLayout === 'full' && post.coverImage && post.type !== 'video' && (
-          <figure className="max-w-4xl mx-auto mt-8">
-            <div
-              className={`relative rounded-2xl overflow-hidden bg-neutral-900 shadow-lg border border-[var(--editorial-border)] ${
-                post.type === 'infographic' ? 'cursor-zoom-in' : 'aspect-[16/9]'
-              }`}
-              onClick={() => {
-                if (post.type === 'infographic') setInfographicOpen(true);
-              }}
-            >
-              <EditorialImage
-                src={post.coverImage}
-                alt={post.coverAlt || post.title}
-                fallbackTitle={post.title}
-                fallbackCategory={post.categoryName}
-                priority
-                sensitive={post.sensitiveContent}
-                sensitiveWarning={post.sensitiveWarning}
-                className={post.type === 'infographic' ? 'w-full h-auto object-contain' : 'w-full h-full object-cover'}
-              />
-              {post.type === 'infographic' && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setInfographicOpen(true);
-                  }}
-                  className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-black/80 text-white font-display text-xs font-bold uppercase tracking-wider shadow cursor-pointer hover:bg-black"
-                >
-                  <Maximize2 className="w-3.5 h-3.5" />
-                  <span>Ampliar infografía</span>
-                </button>
-              )}
-            </div>
-            {(post.coverAlt || post.coverCredit) && (
-              <figcaption className="mt-2.5 text-xs text-[var(--editorial-muted)] italic flex flex-wrap justify-between gap-2">
-                <span>{post.coverAlt}</span>
-                {post.coverCredit && <span className="not-italic font-display uppercase tracking-wider">{post.coverCredit}</span>}
-              </figcaption>
-            )}
-          </figure>
-        )}
-
-        {/* Documento adjunto */}
-        {post.type === 'document' && sanitizeExternalUrl(post.mediaUrl || '') && (
-          <div className="max-w-4xl mx-auto mt-8 rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
-            <div className="flex items-start gap-3.5">
-              <div className="w-11 h-11 rounded-xl bg-[var(--editorial-primary)]/10 text-[var(--editorial-primary)] flex items-center justify-center shrink-0">
-                <FileText className="w-5 h-5" aria-hidden="true" />
-              </div>
-              <div>
-                <p className="font-display text-xs font-bold uppercase tracking-widest text-[var(--editorial-primary)]">
-                  Documento adjunto para lectura y descarga
-                </p>
-                <p className="font-display text-lg font-bold mt-0.5 text-[var(--editorial-ink)]">
-                  {post.documentTitle || post.title}
-                </p>
-              </div>
-            </div>
-            <a
-              href={sanitizeExternalUrl(post.mediaUrl || '')}
-              target="_blank"
-              rel="noopener noreferrer"
-              download
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[var(--editorial-primary)] hover:bg-[var(--editorial-accent)] text-white font-display text-xs font-bold uppercase tracking-wider shrink-0 transition-colors"
-            >
-              <Download className="w-4 h-4" aria-hidden="true" />
-              <span>Abrir / Descargar PDF</span>
-            </a>
-          </div>
-        )}
-
-        {/* Reproductor de Video */}
-        {post.type === 'video' && post.mediaUrl && (
-          <section className="max-w-4xl mx-auto mt-8 space-y-4">
-            <SmartEmbedPlayer
-              url={post.mediaUrl}
-              title={post.title}
-              posterUrl={post.coverImage}
-              kindHint="video"
-              startSeconds={videoStartSec}
-              subtitlesUrl={post.mediaSubtitlesUrl}
-              isDataSaverActive={isDataSaverActive}
-              onVideoElementReady={(el: HTMLVideoElement | null) => {
-                videoRef.current = el;
-              }}
-            />
-
-            {post.mediaDurationLabel && (
-              <p className="text-xs font-tabular text-[var(--editorial-muted)]">
-                Duración total: {post.mediaDurationLabel}
-              </p>
-            )}
-
-            {post.mediaChapters && post.mediaChapters.length > 0 && (
-              <div className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-4 space-y-2.5">
-                <p className="font-display text-xs font-bold uppercase tracking-widest text-[var(--editorial-primary)]">
-                  Capítulos del video
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {post.mediaChapters.map((chap) => (
-                    <button
-                      key={chap.id}
-                      type="button"
-                      onClick={() => handleSeekVideoChapter(chap.timeSec)}
-                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[var(--editorial-border)] hover:border-[var(--editorial-primary)] text-xs cursor-pointer transition-colors"
-                    >
-                      <span className="font-tabular font-bold text-[var(--editorial-primary)]">
-                        {formatSecondsToTimestamp(chap.timeSec)}
-                      </span>
-                      <span>{chap.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {post.mediaTranscript && (
-              <div className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-4">
-                <button
-                  type="button"
-                  onClick={() => setTranscriptOpen((v) => !v)}
-                  className="w-full flex items-center justify-between font-display text-xs font-bold uppercase tracking-wider cursor-pointer"
-                >
-                  <span>Transcripción del video</span>
-                  {transcriptOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                </button>
-                {transcriptOpen && (
-                  <p className="mt-3 text-sm leading-relaxed text-[var(--editorial-muted)] whitespace-pre-line">
-                    {post.mediaTranscript}
-                  </p>
-                )}
-              </div>
-            )}
-
-            {post.mediaRelatedLinks && post.mediaRelatedLinks.length > 0 && (
-              <div className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-4 space-y-2">
-                <p className="font-display text-xs font-bold uppercase tracking-widest text-[var(--editorial-primary)]">
-                  Recursos mencionados
-                </p>
-                <ul className="space-y-1 text-xs">
-                  {post.mediaRelatedLinks.map((lnk, i) => (
-                    <li key={i} className="flex items-center justify-between gap-2">
-                      <span>{lnk.label}</span>
-                      {lnk.url && sanitizeExternalUrl(lnk.url) && (
-                        <a
-                          href={sanitizeExternalUrl(lnk.url)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-[var(--editorial-primary)] hover:underline inline-flex items-center gap-1"
-                        >
-                          Abrir <ExternalLink className="w-3 h-3" />
-                        </a>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </section>
-        )}
-
-        {/* Reproductor de Audio / Pódcast */}
-        {post.type === 'audio' && post.mediaUrl && (
-          <section className="max-w-4xl mx-auto mt-8 space-y-4">
-            <div className="rounded-2xl border border-neutral-800 bg-[#141414] text-white p-5 sm:p-6 space-y-4 shadow-lg">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 font-display text-sm font-bold uppercase tracking-wider text-[#FCA5A5]">
-                  <Headphones className="w-4 h-4" aria-hidden="true" />
-                  <span>
-                    {post.seasonNumber || post.episodeNumber
-                      ? `Pódcast · ${post.seasonNumber ? `Temp. ${post.seasonNumber} ` : ''}${
-                          post.episodeNumber ? `Ep. ${post.episodeNumber}` : ''
-                        }`
-                      : 'Reproductor de pódcast y crónica sonora'}
-                  </span>
-                </div>
-                {post.mediaDurationLabel && (
-                  <span className="font-tabular text-xs text-neutral-400">
-                    Duración: {post.mediaDurationLabel}
-                  </span>
-                )}
-              </div>
-
-              {mediaInspected?.kind === 'iframe' || mediaInspected?.kind === 'link' ? (
-                <SmartEmbedPlayer
-                  url={post.mediaUrl}
-                  title={post.title}
-                  posterUrl={post.coverImage}
-                  kindHint="audio"
-                  isDataSaverActive={isDataSaverActive}
-                  compact
-                />
-              ) : (
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handlePlayCurrentEpisode()}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[var(--editorial-primary)] hover:bg-[var(--editorial-accent)] text-white font-display text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors"
-                      >
-                        {isThisAudioPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-                        <span>{isThisAudioPlaying ? 'Pausar episodio' : isThisAudioLoaded ? 'Reanudar' : 'Reproducir episodio'}</span>
-                      </button>
-
-                      {isThisAudioLoaded && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => skipBy(-10)}
-                            aria-label="Retroceder 10 segundos"
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border border-neutral-700 hover:border-white text-neutral-300 text-xs font-tabular cursor-pointer"
-                          >
-                            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>-10 s</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => skipBy(10)}
-                            aria-label="Adelantar 10 segundos"
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border border-neutral-700 hover:border-white text-neutral-300 text-xs font-tabular cursor-pointer"
-                          >
-                            <RotateCw className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>+10 s</span>
-                          </button>
-                        </>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-3">
-                      <div className="flex items-center gap-1.5 text-xs font-tabular">
-                        <span className="text-neutral-400">Velocidad:</span>
-                        {[1, 1.5, 2].map((r) => (
-                          <button
-                            key={r}
-                            type="button"
-                            onClick={() => setPlaybackRate(r)}
-                            className={`px-2.5 py-0.5 rounded-full border cursor-pointer ${
-                              globalAudioRate === r
-                                ? 'bg-[var(--editorial-primary)] border-[var(--editorial-primary)] text-white'
-                                : 'border-neutral-700 text-neutral-300'
-                            }`}
-                          >
-                            {r}x
-                          </button>
-                        ))}
-                      </div>
-
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={toggleMute}
-                          aria-label={globalAudioMuted || globalAudioVolume === 0 ? 'Activar sonido' : 'Silenciar'}
-                          className="p-1.5 rounded-full border border-neutral-700 hover:border-white text-neutral-300 cursor-pointer"
-                        >
-                          {globalAudioMuted || globalAudioVolume === 0 ? (
-                            <VolumeX className="w-3.5 h-3.5 text-[#FCA5A5]" />
-                          ) : (
-                            <Volume2 className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-                        <input
-                          type="range"
-                          min={0}
-                          max={1}
-                          step={0.05}
-                          value={globalAudioMuted ? 0 : globalAudioVolume}
-                          onChange={(e) => setVolume(Number(e.target.value))}
-                          aria-label="Volumen del episodio"
-                          className="w-20 accent-[var(--editorial-primary)] cursor-pointer"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {isThisAudioLoaded && globalAudioError && currentAudioUrl && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-red-950/50 border border-red-800/70 px-3.5 py-2 text-xs text-red-200">
-                      <span>No se pudo reproducir el archivo de audio directamente en el navegador.</span>
-                      <a
-                        href={currentAudioUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 font-display font-bold uppercase text-white underline"
-                      >
-                        <span>Abrir audio</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </a>
-                    </div>
-                  )}
-
-                  {isThisAudioLoaded && (
-                    <div className="space-y-1">
-                      <input
-                        type="range"
-                        min={0}
-                        max={Math.max(1, Math.floor(globalAudioDuration || 100))}
-                        value={Math.floor(globalAudioTime)}
-                        onChange={(e) => seekTo(Number(e.target.value))}
-                        aria-label="Barra de progreso del episodio"
-                        className="w-full accent-[var(--editorial-primary)] cursor-pointer"
-                      />
-                      <div className="flex justify-between font-tabular text-[11px] text-neutral-400">
-                        <span>{formatSecondsToTimestamp(globalAudioTime)}</span>
-                        <span>{formatSecondsToTimestamp(globalAudioDuration)}</span>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {post.mediaChapters && post.mediaChapters.length > 0 && (
-                <div className="pt-3 border-t border-neutral-800 space-y-2">
-                  <p className="font-display text-xs font-bold uppercase tracking-widest text-neutral-400">
-                    Capítulos del episodio
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {post.mediaChapters.map((chap) => (
-                      <button
-                        key={chap.id}
-                        type="button"
-                        onClick={() => handlePlayCurrentEpisode(chap.timeSec)}
-                        className="text-left px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-start gap-2.5 cursor-pointer transition-colors"
-                      >
-                        <span className="font-tabular text-xs font-bold text-[#FCA5A5] shrink-0">
-                          {formatSecondsToTimestamp(chap.timeSec)}
-                        </span>
-                        <span className="text-xs text-neutral-200">{chap.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {post.episodeNotes && (
-              <div className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-4 space-y-1.5">
-                <p className="font-display text-xs font-bold uppercase tracking-widest text-[var(--editorial-primary)]">
-                  Notas del episodio
-                </p>
-                <p className="text-sm leading-relaxed text-[var(--editorial-muted)] whitespace-pre-line">
-                  {post.episodeNotes}
-                </p>
-              </div>
-            )}
-
-            {post.mediaTranscript && (
-              <div className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-4">
-                <button
-                  type="button"
-                  onClick={() => setTranscriptOpen((v) => !v)}
-                  className="w-full flex items-center justify-between font-display text-xs font-bold uppercase tracking-wider cursor-pointer"
-                >
-                  <span>Transcripción completa del episodio</span>
-                  {transcriptOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                </button>
-                {transcriptOpen && (
-                  <p className="mt-3 text-sm leading-relaxed text-[var(--editorial-muted)] whitespace-pre-line">
-                    {post.mediaTranscript}
-                  </p>
-                )}
-              </div>
-            )}
-
-            {seriesEpisodes.length > 1 && (
-              <div className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-4 space-y-2.5">
-                <p className="font-display text-xs font-bold uppercase tracking-widest text-[var(--editorial-primary)]">
-                  Más episodios en {post.seriesTitle || 'esta serie'}
-                </p>
-                <ul className="divide-y divide-[var(--editorial-border)]">
-                  {seriesEpisodes.map((ep) => (
-                    <li key={ep.id} className="py-2 flex items-center justify-between gap-2 text-xs">
-                      <a
-                        href={`/articulo/${ep.slug}`}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          navigate(`/articulo/${ep.slug}`);
-                        }}
-                        className={`hover:text-[var(--editorial-primary)] truncate ${
-                          ep.id === post.id ? 'font-bold text-[var(--editorial-primary)]' : ''
-                        }`}
-                      >
-                        {ep.episodeNumber ? `Ep. ${ep.episodeNumber} · ` : ''}
-                        {ep.title}
-                      </a>
-                      {ep.mediaDurationLabel && (
-                        <span className="font-tabular text-[var(--editorial-muted)] shrink-0">{ep.mediaDurationLabel}</span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </section>
-        )}
-
-        {/* Galería fotográfica */}
-        {post.galleryItems && post.galleryItems.length > 0 && (
-          <section className="max-w-4xl mx-auto mt-8 space-y-4">
-            <h2 className="font-display text-lg font-bold uppercase tracking-wider border-b border-[var(--editorial-border)] pb-2 text-[var(--editorial-ink)]">
-              Galería fotográfica ({post.galleryItems.length} imágenes)
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {post.galleryItems.map((item: GalleryItem, idx: number) => (
-                <figure
-                  key={item.id}
-                  onClick={() => setLightboxIdx(idx)}
-                  className="group cursor-pointer rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] overflow-hidden shadow-xs hover:shadow-md transition-shadow"
-                >
-                  <div className="relative aspect-[4/3] overflow-hidden">
-                    <EditorialImage
-                      src={item.url}
-                      alt={item.alt || item.caption}
-                      fallbackTitle={item.caption}
-                      fallbackCategory="Galería"
-                      className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
-                    />
-                    <span className="absolute top-2.5 right-2.5 rounded-full bg-black/70 text-white p-2 opacity-80 group-hover:opacity-100">
-                      <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    </span>
-                  </div>
-                  <figcaption className="p-3.5 text-xs text-[var(--editorial-muted)] leading-relaxed">
-                    <p>{item.caption}</p>
-                    {item.credit && (
-                      <p className="mt-1 font-display uppercase tracking-wider">
-                        Crédito: {item.credit}
-                      </p>
-                    )}
-                  </figcaption>
-                </figure>
-              ))}
-            </div>
-          </section>
-        )}
+        <ArticleMediaStage
+          post={post}
+          mediaInspected={mediaInspected}
+          videoStartSec={videoStartSec}
+          isDataSaverActive={isDataSaverActive}
+          onVideoElementReady={(el) => {
+            videoRef.current = el;
+          }}
+          onSeekVideoChapter={handleSeekVideoChapter}
+          transcriptOpen={transcriptOpen}
+          setTranscriptOpen={setTranscriptOpen}
+          isThisAudioPlaying={isThisAudioPlaying}
+          isThisAudioLoaded={isThisAudioLoaded}
+          currentAudioUrl={currentAudioUrl}
+          globalAudioRate={globalAudioRate}
+          globalAudioVolume={globalAudioVolume}
+          globalAudioMuted={globalAudioMuted}
+          globalAudioTime={globalAudioTime}
+          globalAudioDuration={globalAudioDuration}
+          globalAudioError={globalAudioError ? 'No se pudo reproducir el audio desde el enlace indicado.' : null}
+          onPlayCurrentEpisode={handlePlayCurrentEpisode}
+          onSkipBy={skipBy}
+          onSetPlaybackRate={setPlaybackRate}
+          onToggleMute={toggleMute}
+          onSetVolume={setVolume}
+          onSeekTo={seekTo}
+          seriesEpisodes={seriesEpisodes}
+          seriesAudioQueue={seriesAudioQueue}
+          onNavigate={navigate}
+          onOpenGalleryIndex={(idx) => setLightboxIdx(idx)}
+        />
 
         {/* Retícula de lectura: riel lateral discreto en escritorio + columna editorial 68ch */}
         <div className={`mt-10 ${readingMode ? '' : 'lg:grid lg:grid-cols-12 lg:gap-8'}`}>
           {!readingMode && (
             <aside className="hidden lg:block lg:col-span-2">
               <div className="sticky top-24 space-y-2 rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-3 shadow-xs">
-                <p className="font-display text-[10px] font-bold uppercase tracking-widest text-[var(--editorial-muted)] px-1">
+                <p className="font-display text-[10px] font-bold uppercase tracking-widest text-[var(--editorial-muted)] px-1 font-tabular">
                   Lectura · {scrollProgress}%
                 </p>
                 <button
@@ -1558,6 +866,7 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
             {/* Cuerpo del artículo */}
             <div className={`space-y-6 font-editorial text-[var(--editorial-ink)] ${fontSizeClass[fontSize]}`}>
               <ArticleBodyBlocks
+                postId={post.id}
                 blocks={bodyBlocks}
                 paragraphIndent={post.paragraphIndent}
                 resolvedAuthorName={resolvedAuthorName}
@@ -1571,17 +880,62 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
                   <h3 className="font-display text-xs font-bold uppercase tracking-widest text-[var(--editorial-ink)]">
                     Notas al pie y aclaraciones
                   </h3>
-                  {footnotes.map((fn, i) => (
-                    <p key={fn.id} id={`nota-${fn.footnoteNumber || i + 1}`} className="leading-relaxed">
-                      <span className="font-tabular font-bold text-[var(--editorial-primary)] mr-2">
-                        [{fn.footnoteNumber || i + 1}]
-                      </span>
-                      {fn.text}
-                    </p>
-                  ))}
+                  {footnotes.map((fn, i) => {
+                    const num = fn.footnoteNumber || i + 1;
+                    return (
+                      <p key={fn.id} id={`nota-${num}`} className="leading-relaxed scroll-mt-24">
+                        <button
+                          type="button"
+                          onClick={() => scrollToFootnote(num)}
+                          className="font-tabular font-bold text-[var(--editorial-primary)] mr-2 cursor-pointer hover:underline"
+                        >
+                          [{num}]
+                        </button>
+                        {fn.text}
+                      </p>
+                    );
+                  })}
                 </aside>
               )}
             </div>
+
+            {/* Glosario editorial interactivo */}
+            {post.glossaryTerms && post.glossaryTerms.length > 0 && (
+              <section className="mt-8 rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-5 space-y-3">
+                <button
+                  type="button"
+                  onClick={() => setGlossaryOpen((v) => !v)}
+                  className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2 font-display text-xs font-extrabold uppercase tracking-widest text-[var(--editorial-primary)]">
+                    <BookMarked className="w-4 h-4" aria-hidden="true" />
+                    <span>Glosario de términos clave ({post.glossaryTerms.length})</span>
+                  </span>
+                  {glossaryOpen ? (
+                    <ChevronUp className="w-4 h-4 text-[var(--editorial-muted)]" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4 text-[var(--editorial-muted)]" />
+                  )}
+                </button>
+                {glossaryOpen && (
+                  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    {post.glossaryTerms.map((item, idx) => (
+                      <div
+                        key={idx}
+                        className="rounded-xl border border-[var(--editorial-border)] bg-[var(--editorial-surface-subtle)] p-3 space-y-1"
+                      >
+                        <dt className="font-display text-xs font-bold uppercase tracking-wider text-[var(--editorial-ink)]">
+                          {item.term}
+                        </dt>
+                        <dd className="text-xs leading-relaxed text-[var(--editorial-muted)]">
+                          {item.definition}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+              </section>
+            )}
 
             {/* Fuentes consultadas */}
             {post.sources && post.sources.length > 0 && (
@@ -1632,124 +986,21 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
               </section>
             )}
 
-            {/* Etiquetas */}
-            {post.tags && post.tags.length > 0 && (
-              <div className="mt-10 pt-6 border-t border-[var(--editorial-border)] flex flex-wrap items-center gap-2 text-xs font-display uppercase tracking-wider">
-                <span className="font-bold text-[var(--editorial-muted)]">Etiquetas:</span>
-                {post.tags.map((tag, i) => (
-                  <React.Fragment key={tag}>
-                    <a
-                      href={`/etiqueta/${encodeURIComponent(tag)}`}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        navigate(`/etiqueta/${encodeURIComponent(tag)}`);
-                      }}
-                      className="hover:text-[var(--editorial-primary)] underline underline-offset-4 text-[var(--editorial-ink)]"
-                    >
-                      #{tag}
-                    </a>
-                    {i < post.tags.length - 1 && (
-                      <span aria-hidden="true" className="text-[var(--editorial-muted)]/60">
-                        ·
-                      </span>
-                    )}
-                  </React.Fragment>
-                ))}
-              </div>
-            )}
-
-            {/* Barra de compartir y reporte */}
-            <div className="mt-6 py-4 border-y border-[var(--editorial-border)] flex flex-wrap items-center justify-between gap-4">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-display font-bold uppercase tracking-wider">
-                <span className="inline-flex items-center gap-1 text-[var(--editorial-muted)] mr-1">
-                  <Share2 className="w-3.5 h-3.5" aria-hidden="true" /> Compartir:
-                </span>
-                <a
-                  href={shareLinks.whatsapp}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-1 rounded-full border border-[var(--editorial-border)] hover:border-[var(--editorial-primary)] transition-colors"
-                >
-                  WhatsApp
-                </a>
-                <a
-                  href={shareLinks.twitter}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-1 rounded-full border border-[var(--editorial-border)] hover:border-[var(--editorial-primary)] transition-colors"
-                >
-                  X
-                </a>
-                <a
-                  href={shareLinks.facebook}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-1 rounded-full border border-[var(--editorial-border)] hover:border-[var(--editorial-primary)] transition-colors"
-                >
-                  Facebook
-                </a>
-                <a
-                  href={shareLinks.telegram}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-1 rounded-full border border-[var(--editorial-border)] hover:border-[var(--editorial-primary)] transition-colors"
-                >
-                  Telegram
-                </a>
-                <button
-                  type="button"
-                  onClick={handleCopyLink}
-                  className="px-3 py-1 rounded-full border border-[var(--editorial-border)] hover:border-[var(--editorial-primary)] inline-flex items-center gap-1 cursor-pointer transition-colors"
-                >
-                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copied ? 'Copiado' : 'Copiar enlace'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setQuoteShare({
-                      text: post.subtitle || post.title,
-                      author: resolvedAuthorName,
-                    })
-                  }
-                  className="px-3 py-1 rounded-full border border-[var(--editorial-primary)]/40 text-[var(--editorial-primary)] hover:bg-[var(--editorial-primary)] hover:text-white inline-flex items-center gap-1 cursor-pointer transition-colors"
-                >
-                  <Quote className="w-3.5 h-3.5" />
-                  <span>Tarjeta de cita</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowSharePreview((v) => !v)}
-                  className="px-2.5 py-1 text-[var(--editorial-muted)] hover:text-[var(--editorial-ink)] cursor-pointer"
-                >
-                  Vista previa social
-                </button>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setReportOpen(true)}
-                className="inline-flex items-center gap-1.5 text-xs font-display font-bold uppercase tracking-wider text-[var(--editorial-muted)] hover:text-red-600 cursor-pointer"
-              >
-                <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Denunciar contenido</span>
-              </button>
-            </div>
-
-            {showSharePreview && (
-              <div className="mt-4 rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] grid grid-cols-1 sm:grid-cols-12 overflow-hidden">
-                <div className="sm:col-span-4 aspect-[4/3]">
-                  <EditorialImage src={post.coverImage} alt={post.title} fallbackTitle={post.title} fallbackCategory={post.categoryName} />
-                </div>
-                <div className="sm:col-span-8 p-4 space-y-1">
-                  <p className="text-[11px] font-display uppercase tracking-widest text-[var(--editorial-muted)]">
-                    {siteConfig.siteName} · Tarjeta para redes sociales
-                  </p>
-                  <p className="font-display text-lg font-bold leading-snug text-[var(--editorial-ink)]">{post.title}</p>
-                  <p className="text-xs text-[var(--editorial-muted)] line-clamp-2">{post.seoDescription || post.subtitle}</p>
-                </div>
-              </div>
-            )}
+            <ArticleShareBar
+              post={post}
+              siteName={siteConfig.siteName}
+              shareLinks={shareLinks}
+              copied={copied}
+              onCopyLink={handleCopyLink}
+              onQuoteShare={() =>
+                setQuoteShare({
+                  text: post.subtitle || post.title,
+                  author: resolvedAuthorName,
+                })
+              }
+              onOpenReport={() => setReportOpen(true)}
+              onNavigate={navigate}
+            />
 
             {/* Ficha del autor */}
             <div className="mt-8 space-y-3">
@@ -1850,98 +1101,13 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
         </Suspense>
       )}
 
-      {/* Modal de denuncia */}
-      <EditorialModal
+      <ArticleReportModal
         open={reportOpen}
         onClose={() => setReportOpen(false)}
-        kicker="Transparencia editorial"
-        title="Denunciar contenido"
-        maxWidthClass="max-w-md"
-      >
-        <form onSubmit={handleReportSubmit} className="space-y-3">
-          <input
-            type="text"
-            name="report_hp"
-            tabIndex={-1}
-            autoComplete="off"
-            value={reportHoneypot}
-            onChange={(e) => setReportHoneypot(e.target.value)}
-            className="hidden"
-            aria-hidden="true"
-          />
-          <div>
-            <label className="block font-display text-xs font-bold uppercase mb-1">Motivo</label>
-            <select
-              value={reportReason}
-              onChange={(e) => setReportReason(e.target.value)}
-              className={editorialInputClass}
-            >
-              <option>Información inexacta o descontextualizada</option>
-              <option>Solicitud de rectificación o derecho a réplica</option>
-              <option>Infracción de derechos de autor</option>
-              <option>Discurso de odio o acoso</option>
-            </select>
-          </div>
-          <div>
-            <label className="block font-display text-xs font-bold uppercase mb-1">Tu nombre</label>
-            <input
-              type="text"
-              required
-              minLength={2}
-              maxLength={120}
-              value={reportName}
-              onChange={(e) => setReportName(e.target.value)}
-              className={editorialInputClass}
-            />
-          </div>
-          <div>
-            <label className="block font-display text-xs font-bold uppercase mb-1">Tu correo</label>
-            <input
-              type="email"
-              required
-              minLength={5}
-              maxLength={200}
-              value={reportEmail}
-              onChange={(e) => setReportEmail(e.target.value)}
-              className={editorialInputClass}
-            />
-          </div>
-          <div>
-            <label className="block font-display text-xs font-bold uppercase mb-1">Detalles</label>
-            <textarea
-              required
-              rows={3}
-              minLength={5}
-              maxLength={3000}
-              value={reportDetails}
-              onChange={(e) => setReportDetails(e.target.value)}
-              placeholder="Describe el problema o la rectificación solicitada..."
-              className={editorialInputClass}
-            />
-          </div>
-          {!firebaseUser && (
-            <div>
-              <label className="block font-display text-xs font-bold uppercase mb-1">
-                Verificación antispam: {reportChallenge.question}
-              </label>
-              <input
-                type="number"
-                required
-                inputMode="numeric"
-                value={reportChallengeAns}
-                onChange={(e) => setReportChallengeAns(e.target.value)}
-                placeholder="Respuesta numérica"
-                className={editorialInputClass}
-              />
-            </div>
-          )}
-          {reportErr && <EditorialNotice tone="error">{reportErr}</EditorialNotice>}
-          <EditorialButton type="submit" disabled={reportSubmitting} className="w-full">
-            {reportSubmitting ? 'Enviando reporte...' : 'Enviar reporte a administración'}
-          </EditorialButton>
-          {reportDone && <EditorialNotice tone="success">{reportDone}</EditorialNotice>}
-        </form>
-      </EditorialModal>
+        postId={post.id}
+        postTitle={post.title}
+        isAuthenticated={Boolean(firebaseUser)}
+      />
     </article>
   );
 };

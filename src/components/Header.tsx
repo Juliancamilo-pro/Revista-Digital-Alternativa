@@ -16,11 +16,13 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { collection, onSnapshot } from 'firebase/firestore';
 import { useAuth } from '../context/AuthContext';
 import { useDataSaver } from '../context/DataSaverContext';
 import { useSite } from '../context/SiteContext';
+import { db } from '../lib/firebase';
 import { parseMediaUrlMeta, sanitizeExternalUrl } from '../lib/utils';
-import { DataSaverMode } from '../types/editorial';
+import { ChatRoom, DataSaverMode } from '../types/editorial';
 import { PWAInstallButton } from './PWAInstallButton';
 import { TricolorHairline } from './TolimaAccents';
 import { ThemeGarland } from './themes/ThemeGarland';
@@ -37,7 +39,7 @@ export const Header: React.FC = () => {
     currentPath,
     setAuthModalOpen,
   } = useSite();
-  const { firebaseUser, userAccount, isAdmin, isCollaborator, logout } = useAuth();
+  const { firebaseUser, userAccount, isAdmin, isCollaborator, isActiveCollaborator, logout } = useAuth();
   const { mode: dataSaverMode, setMode: setDataSaverMode, isDataSaverActive, connectionLabel } = useDataSaver();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -46,10 +48,32 @@ export const Header: React.FC = () => {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [scrolled, setScrolled] = useState(false);
+  const [unreadChatCount, setUnreadChatCount] = useState(0);
 
   const sectionsRef = useRef<HTMLDivElement | null>(null);
   const saverRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const uid = firebaseUser?.uid;
+    if (!uid || (!isAdmin && !isActiveCollaborator)) {
+      setUnreadChatCount(0);
+      return;
+    }
+    const unsub = onSnapshot(
+      collection(db, 'chat_rooms'),
+      (snap) => {
+        const count = snap.docs.reduce((sum, d) => {
+          const room = d.data() as ChatRoom;
+          if ((room.mutedBy || []).includes(uid)) return sum;
+          return sum + (room.unreadBy?.[uid] || 0);
+        }, 0);
+        setUnreadChatCount(count);
+      },
+      () => undefined
+    );
+    return () => unsub();
+  }, [firebaseUser?.uid, isAdmin, isActiveCollaborator]);
 
   const formattedTodayEs = useMemo(() => {
     try {
@@ -515,6 +539,14 @@ export const Header: React.FC = () => {
                 >
                   <Shield className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Admin</span>
+                  {unreadChatCount > 0 && (
+                    <span
+                      title={`${unreadChatCount} mensajes sin leer en redacción`}
+                      className="font-tabular px-1.5 py-0.2 rounded-full bg-[var(--editorial-primary)] text-white text-[10px]"
+                    >
+                      {unreadChatCount}
+                    </span>
+                  )}
                 </button>
               )}
               {isCollaborator && (
@@ -525,6 +557,14 @@ export const Header: React.FC = () => {
                 >
                   <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Mi panel</span>
+                  {unreadChatCount > 0 && (
+                    <span
+                      title={`${unreadChatCount} mensajes sin leer en redacción`}
+                      className="font-tabular px-1.5 py-0.2 rounded-full bg-white text-[var(--editorial-primary)] text-[10px]"
+                    >
+                      {unreadChatCount}
+                    </span>
+                  )}
                 </button>
               )}
               <button

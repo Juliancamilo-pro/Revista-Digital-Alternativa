@@ -153,9 +153,14 @@ export const CollaboratorsPage: React.FC = () => {
                   {c.outletType === 'medio' ? 'Medio colaborador' : 'Periodista independiente'}
                 </span>
                 {c.directoryFeatured && (
-                  <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[9px] font-display font-bold uppercase tracking-wider">
-                    Destacado
-                  </span>
+                  <>
+                    <span aria-hidden="true" className="text-[var(--editorial-muted)]/60">
+                      ·
+                    </span>
+                    <span className="text-[10px] font-display font-bold uppercase tracking-widest text-amber-700 dark:text-amber-300">
+                      Destacado
+                    </span>
+                  </>
                 )}
               </div>
               <h3 className="mt-1 font-display text-xl font-extrabold uppercase tracking-tight flex items-center gap-1.5 text-[var(--editorial-ink)]">
@@ -198,16 +203,9 @@ export const CollaboratorsPage: React.FC = () => {
           )}
 
           {d.topics.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {d.topics.slice(0, 5).map((topic) => (
-                <span
-                  key={topic}
-                  className="px-2.5 py-0.5 rounded-full bg-[var(--editorial-surface-subtle)] border border-[var(--editorial-border)] text-[11px] font-display uppercase tracking-wider text-[var(--editorial-ink)]"
-                >
-                  {topic}
-                </span>
-              ))}
-            </div>
+            <p className="text-[11px] font-display font-semibold uppercase tracking-wider text-[var(--editorial-muted)] leading-relaxed">
+              {d.topics.slice(0, 5).join(' · ')}
+            </p>
           )}
         </div>
 
@@ -234,21 +232,9 @@ export const CollaboratorsPage: React.FC = () => {
                   <span>Contacto</span>
                 </a>
               )}
-              {d.socialTwitter && (
-                <span className="px-2 py-0.5 rounded-full bg-[var(--editorial-surface-subtle)]">
-                  X: {d.socialTwitter}
-                </span>
-              )}
-              {d.socialInstagram && (
-                <span className="px-2 py-0.5 rounded-full bg-[var(--editorial-surface-subtle)]">
-                  IG: {d.socialInstagram}
-                </span>
-              )}
-              {d.socialYoutube && (
-                <span className="px-2 py-0.5 rounded-full bg-[var(--editorial-surface-subtle)]">
-                  YT: {d.socialYoutube}
-                </span>
-              )}
+              {d.socialTwitter && <span>X: {d.socialTwitter}</span>}
+              {d.socialInstagram && <span>IG: {d.socialInstagram}</span>}
+              {d.socialYoutube && <span>YT: {d.socialYoutube}</span>}
             </div>
           )}
 
@@ -423,16 +409,9 @@ export const CollaboratorsPage: React.FC = () => {
                     )}
 
                     {d.topics.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {d.topics.slice(0, 5).map((topic) => (
-                          <span
-                            key={topic}
-                            className="px-2.5 py-0.5 rounded-full bg-[var(--editorial-surface-subtle)] border border-[var(--editorial-border)] text-[11px] font-display uppercase tracking-wider"
-                          >
-                            {topic}
-                          </span>
-                        ))}
-                      </div>
+                      <p className="text-[11px] font-display font-semibold uppercase tracking-wider text-[var(--editorial-muted)] leading-relaxed">
+                        {d.topics.slice(0, 5).join(' · ')}
+                      </p>
                     )}
                   </div>
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Crop, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Crop, GripVertical, Trash2 } from 'lucide-react';
 import { inspectMediaUrl } from '../../lib/mediaEmbeds';
 import { generateId, parseMediaUrlMeta } from '../../lib/utils';
 import { ContentBlock } from '../../types/editorial';
@@ -8,8 +8,15 @@ import { SmartEmbedPlayer } from '../media/SmartEmbedPlayer';
 interface BlockItemEditorProps {
   block: ContentBlock;
   index: number;
+  isFocused?: boolean;
+  isDragOver?: boolean;
   setBlocks: React.Dispatch<React.SetStateAction<ContentBlock[]>>;
   onMoveBlock: (idx: number, dir: -1 | 1) => void;
+  onFocusBlock?: (idx: number) => void;
+  onDragStartBlock?: (idx: number) => void;
+  onDragOverBlock?: (idx: number) => void;
+  onDropOnBlock?: (idx: number) => void;
+  onDragEndBlock?: () => void;
   onUploadAsset: (
     file: File,
     target:
@@ -24,8 +31,15 @@ interface BlockItemEditorProps {
 export const BlockItemEditor: React.FC<BlockItemEditorProps> = ({
   block,
   index,
+  isFocused = false,
+  isDragOver = false,
   setBlocks,
   onMoveBlock,
+  onFocusBlock,
+  onDragStartBlock,
+  onDragOverBlock,
+  onDropOnBlock,
+  onDragEndBlock,
   onUploadAsset,
   onUploadDocument,
   onRequestCropBlockImage,
@@ -36,27 +50,62 @@ export const BlockItemEditor: React.FC<BlockItemEditorProps> = ({
       : null;
 
   return (
-    <div className="rounded-xl border border-neutral-300 dark:border-neutral-800 p-3.5 space-y-2.5 bg-[#F8F6F1]/50 dark:bg-[#181818]">
+    <div
+      id={`editor-block-${index}`}
+      draggable={Boolean(onDragStartBlock)}
+      onFocus={() => onFocusBlock?.(index)}
+      onClick={() => onFocusBlock?.(index)}
+      onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = 'move';
+        onDragStartBlock?.(index);
+      }}
+      onDragOver={(e) => {
+        if (!onDragOverBlock) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        onDragOverBlock(index);
+      }}
+      onDrop={(e) => {
+        if (!onDropOnBlock) return;
+        e.preventDefault();
+        onDropOnBlock(index);
+      }}
+      onDragEnd={() => onDragEndBlock?.()}
+      className={`rounded-xl border p-3.5 space-y-2.5 bg-[#F8F6F1]/50 dark:bg-[#181818] transition-colors ${
+        isDragOver
+          ? 'border-[var(--editorial-primary)] ring-2 ring-[var(--editorial-primary)]/30'
+          : isFocused
+          ? 'border-[var(--editorial-primary)]/70'
+          : 'border-neutral-300 dark:border-neutral-800'
+      }`}
+    >
       <div className="flex items-center justify-between gap-2 text-xs font-display uppercase tracking-wider">
-        <span className="font-bold text-[var(--editorial-primary)]">
-          {index + 1}. {block.type === 'paragraph' && 'Párrafo'}
-          {block.type === 'heading' && 'Subtítulo'}
-          {block.type === 'quote' && 'Cita destacada'}
-          {block.type === 'speaker_quote' && 'Cita de entrevistado'}
-          {block.type === 'image' && 'Imagen intercalada'}
-          {block.type === 'callout' && 'Recuadro destacado'}
-          {block.type === 'context_box' && 'Caja de contexto'}
-          {block.type === 'list' && 'Lista'}
-          {block.type === 'document' && 'Documento / PDF adjunto'}
-          {block.type === 'footnote' && `Nota al pie [${block.footnoteNumber || 1}]`}
-          {block.type === 'timeline' && 'Línea de tiempo'}
-          {block.type === 'table' && 'Tabla de datos'}
-          {block.type === 'columns' && 'Columnas paralelas'}
-          {block.type === 'before_after' && 'Comparativa Antes / Después'}
-          {block.type === 'metrics' && 'Métricas / Cifras clave'}
-          {block.type === 'carousel' && 'Carrusel fotográfico'}
-          {block.type === 'divider' && 'Separador'}
-          {block.type === 'social_embed' && 'Incrustación social / video'}
+        <span className="inline-flex items-center gap-1.5 font-bold text-[var(--editorial-primary)]">
+          <GripVertical
+            className="w-3.5 h-3.5 text-[var(--editorial-muted)] cursor-grab active:cursor-grabbing shrink-0"
+            aria-hidden="true"
+          />
+          <span>
+            {index + 1}. {block.type === 'paragraph' && 'Párrafo'}
+            {block.type === 'heading' && 'Subtítulo'}
+            {block.type === 'quote' && 'Cita destacada'}
+            {block.type === 'speaker_quote' && 'Cita de entrevistado'}
+            {block.type === 'image' && 'Imagen intercalada'}
+            {block.type === 'callout' && 'Recuadro destacado'}
+            {block.type === 'context_box' && 'Caja de contexto'}
+            {block.type === 'list' && 'Lista'}
+            {block.type === 'document' && 'Documento / PDF adjunto'}
+            {block.type === 'footnote' && `Nota al pie [${block.footnoteNumber || 1}]`}
+            {block.type === 'timeline' && 'Línea de tiempo'}
+            {block.type === 'table' && 'Tabla de datos'}
+            {block.type === 'columns' && 'Columnas paralelas'}
+            {block.type === 'before_after' && 'Comparativa Antes / Después'}
+            {block.type === 'metrics' && 'Métricas / Cifras clave'}
+            {block.type === 'carousel' && 'Carrusel fotográfico'}
+            {block.type === 'divider' && 'Separador'}
+            {block.type === 'social_embed' && 'Incrustación social / video'}
+            {block.type === 'poll' && 'Encuesta lectora'}
+          </span>
         </span>
         <div className="flex items-center gap-1">
           <button
@@ -1094,6 +1143,97 @@ export const BlockItemEditor: React.FC<BlockItemEditorProps> = ({
               kindHint="social"
               compact
             />
+          )}
+        </div>
+      )}
+
+      {block.type === 'poll' && (
+        <div className="space-y-2">
+          <input
+            type="text"
+            maxLength={180}
+            value={block.pollQuestion || ''}
+            onChange={(e) =>
+              setBlocks((prev) =>
+                prev.map((b, i) =>
+                  i === index
+                    ? {
+                        ...b,
+                        pollId: b.pollId || generateId('poll'),
+                        pollQuestion: e.target.value,
+                      }
+                    : b
+                )
+              )
+            }
+            placeholder="Pregunta de la encuesta para lectores..."
+            className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-[#111111] border border-neutral-300 dark:border-neutral-700 text-xs font-bold"
+          />
+          {(block.pollOptions || []).map((opt, oi) => (
+            <div key={oi} className="flex gap-2 items-center">
+              <input
+                type="text"
+                maxLength={100}
+                value={opt}
+                onChange={(e) =>
+                  setBlocks((prev) =>
+                    prev.map((b, i) =>
+                      i === index
+                        ? {
+                            ...b,
+                            pollOptions: (b.pollOptions || []).map((x, j) =>
+                              j === oi ? e.target.value : x
+                            ),
+                          }
+                        : b
+                    )
+                  )
+                }
+                placeholder={`Opción ${oi + 1}`}
+                className="flex-1 px-2.5 py-1 rounded-lg bg-white dark:bg-[#111111] border border-neutral-300 dark:border-neutral-700 text-xs"
+              />
+              {(block.pollOptions || []).length > 2 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setBlocks((prev) =>
+                      prev.map((b, i) =>
+                        i === index
+                          ? {
+                              ...b,
+                              pollOptions: (b.pollOptions || []).filter((_, j) => j !== oi),
+                            }
+                          : b
+                      )
+                    )
+                  }
+                  className="text-xs text-red-600 font-bold cursor-pointer"
+                >
+                  Quitar
+                </button>
+              )}
+            </div>
+          ))}
+          {(block.pollOptions || []).length < 6 && (
+            <button
+              type="button"
+              onClick={() =>
+                setBlocks((prev) =>
+                  prev.map((b, i) =>
+                    i === index
+                      ? {
+                          ...b,
+                          pollId: b.pollId || generateId('poll'),
+                          pollOptions: [...(b.pollOptions || []), ''],
+                        }
+                      : b
+                  )
+                )
+              }
+              className="text-xs font-display font-bold uppercase text-[var(--editorial-primary)] cursor-pointer"
+            >
+              + Añadir opción (máx. 6)
+            </button>
           )}
         </div>
       )}

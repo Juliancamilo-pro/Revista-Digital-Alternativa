@@ -322,7 +322,7 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
           </div>
         )}
         {FormatIcon && (
-          <div className="absolute bottom-3 left-3 z-10 rounded-full bg-[#111111]/85 backdrop-blur-xs text-white px-2.5 py-1 flex items-center gap-1.5 text-[11px] font-display font-bold uppercase tracking-wider">
+          <div className="absolute bottom-3 left-3 z-10 rounded-md bg-[#111111]/85 backdrop-blur-xs text-white px-2.5 py-1 flex items-center gap-1.5 text-[11px] font-display font-bold uppercase tracking-wider">
             <FormatIcon className="w-3.5 h-3.5 text-[#FCA5A5]" aria-hidden="true" />
             <span>{formatLabel}</span>
             {post.mediaDurationLabel && (
@@ -333,7 +333,7 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
           </div>
         )}
         {post.pinnedInFeed && (
-          <div className="absolute top-3 left-3 z-10 rounded-full bg-[#111111]/85 backdrop-blur-xs text-amber-300 px-2.5 py-1 flex items-center gap-1 text-[10px] font-display font-bold uppercase tracking-wider">
+          <div className="absolute top-3 left-3 z-10 rounded-md bg-[#111111]/85 backdrop-blur-xs text-amber-300 px-2.5 py-1 flex items-center gap-1 text-[10px] font-display font-bold uppercase tracking-wider">
             <Pin className="w-3 h-3" aria-hidden="true" />
             <span>Fijada</span>
           </div>

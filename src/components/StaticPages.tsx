@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { Bookmark, BookOpenCheck, Download, FileCheck2, Scale, Send } from 'lucide-react';
+import { Bookmark, BookOpenCheck, Download, FileCheck2, HeartHandshake, Lock, Scale, Send, Wallet } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useSite } from '../context/SiteContext';
 import { checkActionCooldown, generateSpamChallenge, markActionCooldown } from '../lib/appCheck';
@@ -57,7 +57,7 @@ export const AboutPage: React.FC = () => {
 };
 
 export const HowWeWorkPage: React.FC = () => {
-  const { siteConfig } = useSite();
+  const { siteConfig, navigate } = useSite();
 
   return (
     <main className="max-w-4xl mx-auto px-4 sm:px-6 py-10 sm:py-12 space-y-8 animate-fade-up">
@@ -69,7 +69,7 @@ export const HowWeWorkPage: React.FC = () => {
           Cómo trabajamos
         </h1>
         <p className="text-base text-[var(--editorial-muted)]">
-          Estándares editoriales, verificación de fuentes y política de correcciones públicas de {siteConfig.siteName}.
+          Estándares editoriales, verificación de fuentes, financiación abierta y política de correcciones públicas de {siteConfig.siteName}.
         </p>
       </header>
 
@@ -120,6 +120,41 @@ export const HowWeWorkPage: React.FC = () => {
           </p>
         )}
       </section>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <section className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-6 space-y-3">
+          <h2 className="font-display text-xl font-extrabold uppercase tracking-tight flex items-center gap-2">
+            <Wallet className="w-4 h-4 text-[var(--editorial-primary)]" aria-hidden="true" />
+            <span>Financiación y transparencia</span>
+          </h2>
+          <p className="text-sm sm:text-base leading-relaxed whitespace-pre-line font-editorial text-[var(--editorial-muted)]">
+            {siteConfig.transparencyFundingText?.trim() ||
+              'Este proyecto se sostiene mediante trabajo colaborativo independiente y aportes voluntarios de su comunidad lectora, sin condicionamiento editorial de pauta oficial ni privada.'}
+          </p>
+        </section>
+
+        <section className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-6 space-y-3">
+          <h2 className="font-display text-xl font-extrabold uppercase tracking-tight flex items-center gap-2">
+            <Scale className="w-4 h-4 text-[var(--editorial-primary)]" aria-hidden="true" />
+            <span>Conflictos de interés</span>
+          </h2>
+          <p className="text-sm sm:text-base leading-relaxed whitespace-pre-line font-editorial text-[var(--editorial-muted)]">
+            {siteConfig.editorialConflictPolicy?.trim() ||
+              'Toda relación institucional, filiación política declarada o eventual conflicto de interés se informa de manera transparente en la ficha pública de cada colaborador y al pie de las investigaciones.'}
+          </p>
+        </section>
+      </div>
+
+      <div className="flex flex-wrap gap-3 pt-2">
+        <EditorialButton onClick={() => navigate('/apoyar')}>
+          <HeartHandshake className="w-4 h-4" aria-hidden="true" />
+          <span>Apoyar el medio</span>
+        </EditorialButton>
+        <EditorialButton variant="secondary" onClick={() => navigate('/buzon-seguro')}>
+          <Lock className="w-4 h-4" aria-hidden="true" />
+          <span>Ir al buzón seguro</span>
+        </EditorialButton>
+      </div>
     </main>
   );
 };

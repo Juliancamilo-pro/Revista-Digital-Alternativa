@@ -1,6 +1,6 @@
 # Instrucciones de Configuración — Revista Digital Alternativa
 
-Este proyecto utiliza **Firebase (Authentication, Firestore y Storage)** con reglas de seguridad estrictas por rol, perfiles editoriales con aislamiento de datos privados y sensibles (Ley 1581 de 2012), modo APA 7 académico, reproductores enriquecidos, bitácora de actividad administrativa e integración de **Google Calendar**.
+Este proyecto utiliza **Firebase (Authentication, Firestore en base nombrada y Storage)** con reglas de seguridad estrictas por rol, perfiles editoriales con aislamiento de datos privados y sensibles (Ley 1581 de 2012), chat interno de redacción, buzón seguro de pistas, reproductores enriquecidos, temas estacionales, bitácora de actividad administrativa, asistente editorial IA en el servidor (`GEMINI_API_KEY`) e integración de **Google Calendar**.
 
 ---
 
@@ -72,52 +72,8 @@ El archivo `firebase-applet-config.json` ya contiene las credenciales públicas 
 ## 6. Reglas Actualizadas para Firebase Storage y Validación Local
 - Antes de publicar reglas manualmente o vía CLI, valida `firestore.rules` y la suite de pruebas localmente con:
   ```bash
-  npx eslint firestore.rules && node --test firestore.rules.test.ts
+  npx eslint firestore.rules && npx tsx --test firestore.rules.test.ts
   ```
-- El archivo `storage.rules` del repositorio ya contiene las reglas completas. Si decides pegarlas manualmente en **Firebase Console → Storage → Reglas (Rules)**, usa este contenido exacto:
-  ```
-  rules_version = '2';
-  service firebase.storage {
-    match /b/{bucket}/o {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-      function isStorageAdmin() {
-        return isSignedIn() &&
-          ('email' in request.auth.token) &&
-          request.auth.token.email.lower() == 'trujillogordillooo@gmail.com';
-      }
-      function isOwnerOrAdmin(uid) {
-        return isSignedIn() && (request.auth.uid == uid || isStorageAdmin());
-      }
-      match /{allPaths=**} {
-        allow read: if true;
-      }
-      match /posts/{uid}/{allPaths=**} {
-        allow write: if isOwnerOrAdmin(uid) && request.resource.size < 50 * 1024 * 1024;
-      }
-      match /avatars/{uid}/{allPaths=**} {
-        allow write: if isOwnerOrAdmin(uid) && request.resource.size < 10 * 1024 * 1024;
-      }
-      match /media/{uid}/{allPaths=**} {
-        allow write: if isOwnerOrAdmin(uid) && request.resource.size < 50 * 1024 * 1024;
-      }
-      match /documents/{uid}/{allPaths=**} {
-        allow write: if isOwnerOrAdmin(uid) && request.resource.size < 50 * 1024 * 1024;
-      }
-      match /party_logos/{uid}/{allPaths=**} {
-        allow write: if isOwnerOrAdmin(uid) && request.resource.size < 10 * 1024 * 1024;
-      }
-      match /subtitles/{uid}/{allPaths=**} {
-        allow write: if isOwnerOrAdmin(uid) && request.resource.size < 5 * 1024 * 1024;
-      }
-      match /admin_identities/{allPaths=**} {
-        allow write: if isStorageAdmin() && request.resource.size < 10 * 1024 * 1024;
-      }
-      match /site/{allPaths=**} {
-        allow write: if isStorageAdmin() && request.resource.size < 25 * 1024 * 1024;
-      }
-    }
-  }
-  ```
+- Recuerda configurar `GEMINI_API_KEY` (asistente de redacción y moderación en servidor) y opcionalmente `CRON_SECRET` / `ENABLE_INACTIVITY_CRON` en tus variables de entorno del servidor (`server.ts`).
+- El archivo `storage.rules` del repositorio ya contiene las reglas completas (incluyendo `/chat/{uid}/{roomId}/**` con límite de 25 MB para adjuntos de redacción). Si decides pegarlas manualmente en **Firebase Console → Storage → Reglas (Rules)**, copia el contenido exacto de `storage.rules`.
 - Si tienes algún problema de CORS al subir multimedia o archivos `.vtt` desde el navegador hacia Storage, configura el bucket en Google Cloud SDK (`gsutil cors set cors.json gs://pro-pod-1bcxw.firebasestorage.app`) permitiendo el origen de tu dominio.

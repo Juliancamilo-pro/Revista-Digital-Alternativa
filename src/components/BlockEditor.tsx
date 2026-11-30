@@ -1,25 +1,26 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  collection,
   deleteField,
   doc,
   getDoc,
   increment,
+  onSnapshot,
+  orderBy,
+  query,
   serverTimestamp,
   setDoc,
   Timestamp,
   updateDoc,
 } from 'firebase/firestore';
 import {
+  BookOpen,
   Check,
   Copy,
-  CopyPlus,
-  Eye,
   FileText,
-  History,
   Layers,
   ListChecks,
   Plus,
-  RotateCcw,
   Save,
   Send,
   Sparkles,
@@ -55,7 +56,9 @@ import {
   CorrectionEntry,
   CoverLayoutStyle,
   EditorialKind,
+  FactCheckStatus,
   GalleryItem,
+  GlossaryTerm,
   HeaderStyleVariant,
   MediaChapter,
   Post,
@@ -69,9 +72,12 @@ import { VerifiedBadge } from './VerifiedBadge';
 import { BlockItemEditor } from './editor/BlockItemEditor';
 import { CoverFramingSection } from './editor/CoverFramingSection';
 import { EditorPreview } from './editor/EditorPreview';
+import { EditorToolbar } from './editor/EditorToolbar';
 import { ImageCropModal } from './editor/ImageCropModal';
 import { MediaSectionEditor } from './editor/MediaSectionEditor';
 import { MediaUploader } from './editor/MediaUploader';
+import { ReadabilityAndLinksPanel } from './editor/ReadabilityAndLinksPanel';
+import { RevisionItem, RevisionsModal } from './editor/RevisionsModal';
 
 interface BlockEditorProps {
   initialPost?: Post | null;
@@ -191,8 +197,14 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
   const [paragraphIndent, setParagraphIndent] = useState(Boolean(initialPost?.paragraphIndent));
   const [pinnedInFeed, setPinnedInFeed] = useState(Boolean(initialPost?.pinnedInFeed));
 
-  // Table of Contents
+  // Table of Contents & Journalism 2026 Metadata
   const [showTableOfContents, setShowTableOfContents] = useState(Boolean(initialPost?.showTableOfContents));
+  const [summary30s, setSummary30s] = useState(initialPost?.summary30s || '');
+  const [factCheckStatus, setFactCheckStatus] = useState<FactCheckStatus | ''>(
+    initialPost?.factCheckStatus || ''
+  );
+  const [regionTag, setRegionTag] = useState(initialPost?.regionTag || '');
+  const [glossaryTerms, setGlossaryTerms] = useState<GlossaryTerm[]>(initialPost?.glossaryTerms || []);
 
   const [coverImage, setCoverImage] = useState(initialPost?.coverImage || '');
   const [coverAlt, setCoverAlt] = useState(initialPost?.coverAlt || '');
@@ -240,9 +252,12 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
   });
 
   const [showPreview, setShowPreview] = useState(false);
+  const [showReadabilityPanel, setShowReadabilityPanel] = useState(false);
   const [previewViewport, setPreviewViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [selectedTemplate, setSelectedTemplate] = useState<'' | GenreTemplateKey>('');
   const [revisionsOpen, setRevisionsOpen] = useState(false);
+  const [savingRevision, setSavingRevision] = useState(false);
+  const [cloudRevisions, setCloudRevisions] = useState<RevisionItem[]>([]);
   const [revisions, setRevisions] = useState<PostRevision[]>(() => {
     try {
       const raw = localStorage.getItem(`revista_revisions_${initialPost?.id || 'new'}`);
@@ -251,6 +266,17 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
       return [];
     }
   });
+  const [focusedBlockIdx, setFocusedBlockIdx] = useState<number | null>(null);
+  const [draggedBlockIdx, setDraggedBlockIdx] = useState<number | null>(null);
+  const [dragOverBlockIdx, setDragOverBlockIdx] = useState<number | null>(null);
+  const [aiAssistLoading, setAiAssistLoading] = useState(false);
+  const [aiSuggestions, setAiSuggestions] = useState<{
+    titles?: string[];
+    summary30s?: string;
+    seoDescription?: string;
+    tags?: string[];
+    clarityNotes?: string[];
+  } | null>(null);
 
   const [uploadingInfo, setUploadingInfo] = useState('');
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
@@ -349,15 +375,68 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
     draftStorageKey,
   ]);
 
-  const saveRevisionSnapshot = (label: string) => {
+  // Sync cloud revisions from /posts/{postId}/revisions when editing an existing post
+  useEffect(() => {
+    if (!effectiveInitialPost?.id || !firebaseUser) {
+      setCloudRevisions([]);
+      return;
+    }
+    const q = query(
+      collection(db, 'posts', effectiveInitialPost.id, 'revisions'),
+      orderBy('createdAt', 'desc')
+    );
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const mapped: RevisionItem[] = snap.docs.slice(0, 20).map((d) => {
+          const data = d.data() as Record<string, unknown>;
+          return {
+            id: d.id,
+            savedAt: toDate(data.createdAt).toISOString(),
+            label: String(data.label || 'Versión en la nube'),
+            savedByName: typeof data.savedByName === 'string' ? data.savedByName : undefined,
+            source: 'cloud',
+            title: String(data.title || 'Sin título'),
+            subtitle: typeof data.subtitle === 'string' ? data.subtitle : '',
+            blocks: Array.isArray(data.blocks) ? (data.blocks as ContentBlock[]) : [],
+          };
+        });
+        setCloudRevisions(mapped);
+      },
+      () => {
+        // Fallback silencioso a historial local si aún no hay permisos en subcolección
+      }
+    );
+    return () => unsub();
+  }, [effectiveInitialPost?.id, firebaseUser]);
+
+  const combinedRevisions = useMemo<RevisionItem[]>(() => {
+    const localItems: RevisionItem[] = revisions.map((r) => ({
+      id: r.id,
+      savedAt: r.savedAt,
+      label: r.label,
+      source: 'local',
+      title: r.title,
+      subtitle: r.subtitle,
+      blocks: r.blocks,
+    }));
+    return [...cloudRevisions, ...localItems];
+  }, [cloudRevisions, revisions]);
+
+  const saveRevisionSnapshot = async (label: string, syncToCloud = false) => {
     if (!title.trim() && blocks.every((b) => !b.text?.trim())) return;
+    const revId = generateId('rev');
+    const safeTitle = (title.trim() || 'Sin título').slice(0, 220);
+    const safeSubtitle = subtitle.trim().slice(0, 500);
+    const safeBlocks = stripUndefinedDeep(blocks.slice(0, 80));
+
     const rev: PostRevision = {
-      id: generateId('rev'),
-      savedAt: new Date().toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }),
+      id: revId,
+      savedAt: new Date().toISOString(),
       label,
-      title: title || 'Sin título',
-      subtitle,
-      blocks,
+      title: safeTitle,
+      subtitle: safeSubtitle,
+      blocks: safeBlocks,
     };
     setRevisions((prev) => {
       const next = [rev, ...prev].slice(0, 15);
@@ -368,6 +447,28 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
       }
       return next;
     });
+
+    if (syncToCloud && effectiveInitialPost?.id && firebaseUser) {
+      setSavingRevision(true);
+      try {
+        const revDoc: Record<string, unknown> = {
+          id: revId,
+          postId: effectiveInitialPost.id,
+          savedByUid: firebaseUser.uid,
+          savedByName: (userAccount?.displayName || firebaseUser.displayName || 'Redacción').slice(0, 120),
+          label: label.slice(0, 80),
+          title: safeTitle,
+          ...(safeSubtitle ? { subtitle: safeSubtitle } : {}),
+          blocks: safeBlocks,
+          createdAt: serverTimestamp(),
+        };
+        await setDoc(doc(db, 'posts', effectiveInitialPost.id, 'revisions', revId), revDoc);
+      } catch {
+        // Mantiene respaldo local si falla red
+      } finally {
+        setSavingRevision(false);
+      }
+    }
   };
 
   const saveRevisionRef = React.useRef(saveRevisionSnapshot);
@@ -376,7 +477,7 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
   // Automatic version snapshot every 3 minutes while actively editing
   useEffect(() => {
     const interval = setInterval(() => {
-      saveRevisionRef.current('Respaldo automático');
+      void saveRevisionRef.current('Respaldo automático', false);
     }, 180000);
     return () => clearInterval(interval);
   }, []);
@@ -573,8 +674,14 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
       ...(bType === 'table'
         ? { tableHeaders: ['Columna 1', 'Columna 2'], tableRows: [['Dato 1', 'Dato 2']], tableCaption: '' }
         : {}),
+      ...(bType === 'poll'
+        ? { pollId: generateId('poll'), pollQuestion: '', pollOptions: ['De acuerdo', 'En desacuerdo'] }
+        : {}),
     };
-    setBlocks((prev) => [...prev, base]);
+    setBlocks((prev) => {
+      setFocusedBlockIdx(prev.length);
+      return [...prev, base];
+    });
   };
 
   const moveBlock = (idx: number, dir: -1 | 1) => {
@@ -583,6 +690,67 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
     const next = [...blocks];
     [next[idx], next[target]] = [next[target], next[idx]];
     setBlocks(next);
+    setFocusedBlockIdx(target);
+  };
+
+  const handleDropBlock = (targetIdx: number) => {
+    if (draggedBlockIdx === null || draggedBlockIdx === targetIdx) {
+      setDraggedBlockIdx(null);
+      setDragOverBlockIdx(null);
+      return;
+    }
+    setBlocks((prev) => {
+      const next = [...prev];
+      const [moved] = next.splice(draggedBlockIdx, 1);
+      if (moved) next.splice(targetIdx, 0, moved);
+      return next;
+    });
+    setFocusedBlockIdx(targetIdx);
+    setDraggedBlockIdx(null);
+    setDragOverBlockIdx(null);
+  };
+
+  const handleRequestAiAssist = async () => {
+    if (!firebaseUser) return;
+    setAiAssistLoading(true);
+    setError('');
+    try {
+      const token = await firebaseUser.getIdToken();
+      const bodyText = blocks
+        .map((b) => b.text || b.calloutTitle || (b.listItems || []).join('. '))
+        .filter(Boolean)
+        .join('\n\n')
+        .slice(0, 6000);
+      const res = await fetch('/api/ai/editorial-assist', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          title,
+          subtitle,
+          bodyText,
+          tags,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        titles?: string[];
+        summary30s?: string;
+        seoDescription?: string;
+        tags?: string[];
+        clarityNotes?: string[];
+      };
+      if (!res.ok) {
+        throw new Error(data.error || 'El asistente editorial aún no está disponible en este servidor.');
+      }
+      setAiSuggestions(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo consultar el asistente editorial.');
+    } finally {
+      setAiAssistLoading(false);
+    }
   };
 
   const collectMissingAlts = (): string[] => {
@@ -864,6 +1032,14 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
       }
     };
 
+    const cleanedGlossaryTerms = glossaryTerms
+      .filter((g) => g.term.trim() && g.definition.trim())
+      .slice(0, 30)
+      .map((g) => ({
+        term: g.term.trim().slice(0, 80),
+        definition: g.definition.trim().slice(0, 320),
+      }));
+
     const applyOptionals = (
       target: Record<string, unknown>,
       isEdit: boolean,
@@ -876,6 +1052,15 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
       setOrClearOptional(target, 'coverAlt', coverAlt ? coverAlt.slice(0, 300) : '', isEdit);
       setOrClearOptional(target, 'coverCredit', coverCredit ? coverCredit.slice(0, 200) : '', isEdit);
       setOrClearOptional(target, 'accentColor', validAccentColor, isEdit);
+      setOrClearOptional(target, 'summary30s', summary30s.trim() ? summary30s.trim().slice(0, 800) : '', isEdit);
+      setOrClearOptional(target, 'factCheckStatus', factCheckStatus || '', isEdit);
+      setOrClearOptional(target, 'regionTag', regionTag.trim() ? regionTag.trim().slice(0, 80) : '', isEdit);
+      setOrClearOptional(
+        target,
+        'glossaryTerms',
+        cleanedGlossaryTerms.length > 0 ? stripUndefinedDeep(cleanedGlossaryTerms) : [],
+        isEdit
+      );
       setOrClearOptional(target, 'galleryItems', cleanGalleryItems, isEdit);
       setOrClearOptional(target, 'corrections', cleanCorrections, isEdit);
       setOrClearOptional(target, 'keyPoints', cleanedKeyPoints, isEdit);
@@ -952,6 +1137,10 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
       ...(validAccentColor ? { accentColor: validAccentColor } : {}),
       paragraphIndent: Boolean(paragraphIndent),
       showTableOfContents: Boolean(showTableOfContents),
+      ...(summary30s.trim() ? { summary30s: summary30s.trim().slice(0, 800) } : {}),
+      ...(factCheckStatus ? { factCheckStatus } : {}),
+      ...(regionTag.trim() ? { regionTag: regionTag.trim().slice(0, 80) } : {}),
+      ...(cleanedGlossaryTerms.length > 0 ? { glossaryTerms: cleanedGlossaryTerms } : {}),
       blocks: cleanBlocks,
       ...(cleanGalleryItems.length > 0 ? { galleryItems: cleanGalleryItems } : {}),
       ...(cleanCorrections.length > 0 ? { corrections: cleanCorrections } : {}),
@@ -991,7 +1180,7 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
     let existingAuthorId: string | null = effectiveInitialPost?.authorId || null;
 
     try {
-      saveRevisionSnapshot(`Guardado (${finalStatus})`);
+      void saveRevisionSnapshot(`Guardado (${finalStatus})`, Boolean(effectiveInitialPost?.id));
       if (effectiveInitialPost) {
         const existingSnap = await getDoc(doc(db, 'posts', id)).catch(() => null);
         const existingRaw: Record<string, unknown> =
@@ -1138,102 +1327,170 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
     }
   };
 
+  const handleSaveRef = React.useRef(handleSave);
+  handleSaveRef.current = handleSave;
+  const moveBlockRef = React.useRef(moveBlock);
+  moveBlockRef.current = moveBlock;
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        void saveRevisionRef.current('Atajo Ctrl+S', Boolean(effectiveInitialPost?.id));
+        void handleSaveRef.current('draft');
+      } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        setShowPreview((p) => !p);
+      } else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && focusedBlockIdx !== null) {
+        e.preventDefault();
+        moveBlockRef.current(focusedBlockIdx, e.key === 'ArrowUp' ? -1 : 1);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [effectiveInitialPost?.id, focusedBlockIdx]);
+
   return (
     <div className="rounded-2xl border border-neutral-300 dark:border-neutral-800 bg-white dark:bg-[#141414] p-5 sm:p-8 space-y-6">
-      {/* Header Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-neutral-300 dark:border-neutral-800 pb-4">
-        <div>
-          <h2 className="font-display text-2xl sm:text-3xl font-extrabold uppercase tracking-tight">
-            {effectiveInitialPost ? 'Editar publicación' : 'Nueva publicación multimedia'}
-          </h2>
-          <p className="text-xs text-neutral-500 mt-1">
-            {autoSavedAt ? `Borrador guardado localmente a las ${autoSavedAt}` : 'Guardado automático de borrador activo'}
-            {uploadingInfo ? ` · ${uploadingInfo}` : ''}
-          </p>
-        </div>
+      <EditorToolbar
+        isEditing={Boolean(effectiveInitialPost)}
+        status={effectiveInitialPost?.status || 'draft'}
+        canDuplicate={Boolean(effectiveInitialPost)}
+        duplicating={false}
+        revisionsCount={combinedRevisions.length}
+        showReadabilityPanel={showReadabilityPanel}
+        showPreview={showPreview}
+        aiLoading={aiAssistLoading}
+        onDuplicate={handleDuplicateInEditor}
+        onOpenRevisions={() => setRevisionsOpen(true)}
+        onToggleReadability={() => setShowReadabilityPanel((v) => !v)}
+        onRequestAiAssist={() => void handleRequestAiAssist()}
+        onTogglePreview={() => setShowPreview((p) => !p)}
+        onCancel={onCancel}
+      />
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleDuplicateInEditor}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full border border-neutral-300 dark:border-neutral-700 font-display text-xs font-bold uppercase tracking-wider cursor-pointer hover:border-[var(--editorial-primary)]"
-          >
-            <CopyPlus className="w-3.5 h-3.5" />
-            <span>Duplicar</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setRevisionsOpen((o) => !o)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full border border-neutral-300 dark:border-neutral-700 font-display text-xs font-bold uppercase tracking-wider cursor-pointer hover:border-[var(--editorial-primary)]"
-          >
-            <History className="w-3.5 h-3.5" />
-            <span>Historial ({revisions.length})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowPreview((p) => !p)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-neutral-400 dark:border-neutral-700 font-display text-xs font-bold uppercase tracking-wider cursor-pointer"
-          >
-            <Eye className="w-3.5 h-3.5" />
-            <span>{showPreview ? 'Solo editor' : 'Vista previa en vivo'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={onCancel}
-            className="px-3 py-2 text-xs font-display font-bold uppercase tracking-wider text-neutral-600 hover:text-black dark:text-neutral-400 dark:hover:text-white cursor-pointer"
-          >
-            Cancelar
-          </button>
-        </div>
-      </div>
+      <p className="text-xs text-[var(--editorial-muted)] -mt-3">
+        {autoSavedAt ? `Borrador guardado localmente a las ${autoSavedAt}` : 'Guardado automático de borrador activo'}
+        {uploadingInfo ? ` · ${uploadingInfo}` : ''}
+      </p>
 
-      {/* Revisions Drawer */}
-      {revisionsOpen && (
-        <div className="rounded-2xl border border-neutral-300 dark:border-neutral-700 bg-[#F8F6F1] dark:bg-[#191919] p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-display text-xs font-bold uppercase tracking-widest text-[var(--editorial-primary)]">
-              Historial local de versiones
-            </span>
+      {showReadabilityPanel && (
+        <ReadabilityAndLinksPanel
+          title={title}
+          subtitle={subtitle}
+          coverImage={coverImage}
+          coverAlt={coverAlt}
+          blocks={blocks}
+          onFocusBlock={(idx) => {
+            setFocusedBlockIdx(idx);
+            document.getElementById(`editor-block-${idx}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }}
+          onClose={() => setShowReadabilityPanel(false)}
+        />
+      )}
+
+      {aiSuggestions && (
+        <div className="rounded-2xl border border-[var(--editorial-primary)]/40 bg-[var(--editorial-surface-subtle)] p-4 space-y-3 text-xs">
+          <div className="flex items-center justify-between gap-2 border-b border-[var(--editorial-border)] pb-2">
+            <div>
+              <p className="font-display font-bold uppercase tracking-wider text-[var(--editorial-primary)]">
+                Sugerencias editoriales
+              </p>
+              <p className="text-[11px] text-[var(--editorial-muted)]">
+                Sugerencia asistida por IA — revisión editorial requerida
+              </p>
+            </div>
             <button
               type="button"
-              onClick={() => saveRevisionSnapshot('Versión manual')}
-              className="px-3 py-1 rounded-full bg-[#111111] dark:bg-white text-white dark:text-black font-display text-[11px] font-bold uppercase cursor-pointer"
+              onClick={() => setAiSuggestions(null)}
+              className="font-display font-bold uppercase text-[11px] text-[var(--editorial-muted)] hover:text-[var(--editorial-ink)] cursor-pointer"
             >
-              + Guardar instantánea ahora
+              Cerrar
             </button>
           </div>
-          {revisions.length === 0 ? (
-            <p className="text-xs text-neutral-500">Aún no hay instantáneas guardadas en este navegador.</p>
-          ) : (
-            <ul className="divide-y divide-neutral-200 dark:divide-neutral-800 max-h-48 overflow-y-auto">
-              {revisions.map((rev) => (
-                <li key={rev.id} className="py-2 flex items-center justify-between gap-3 text-xs">
-                  <div className="min-w-0">
-                    <p className="font-semibold truncate">{rev.title}</p>
-                    <p className="text-neutral-500">
-                      {rev.savedAt} · {rev.label} · {rev.blocks.length} bloques
-                    </p>
-                  </div>
+          {aiSuggestions.titles && aiSuggestions.titles.length > 0 && (
+            <div className="space-y-1">
+              <p className="font-display font-bold uppercase text-[11px]">Titulares alternativos</p>
+              <div className="flex flex-wrap gap-1.5">
+                {aiSuggestions.titles.map((tOpt, ti) => (
                   <button
+                    key={ti}
                     type="button"
-                    onClick={() => {
-                      setTitle(rev.title);
-                      setSubtitle(rev.subtitle);
-                      setBlocks(rev.blocks);
-                      setRevisionsOpen(false);
-                      setNotice(`Versión restaurada (${rev.savedAt}).`);
-                    }}
-                    className="inline-flex items-center gap-1 px-3 py-1 rounded-full border border-neutral-400 dark:border-neutral-600 font-display font-bold uppercase cursor-pointer shrink-0 hover:bg-[#111111] hover:text-white dark:hover:bg-white dark:hover:text-black"
+                    onClick={() => setTitle(tOpt)}
+                    className="px-3 py-1 rounded-full border border-[var(--editorial-border)] bg-[var(--editorial-surface)] hover:border-[var(--editorial-primary)] text-left cursor-pointer"
                   >
-                    <RotateCcw className="w-3 h-3" />
-                    Restaurar
+                    {tOpt}
                   </button>
-                </li>
+                ))}
+              </div>
+            </div>
+          )}
+          {aiSuggestions.summary30s && (
+            <div className="space-y-1">
+              <p className="font-display font-bold uppercase text-[11px]">Resumen 30 segundos sugerido</p>
+              <p className="text-[var(--editorial-ink)]">{aiSuggestions.summary30s}</p>
+              <button
+                type="button"
+                onClick={() => setSummary30s(aiSuggestions.summary30s || '')}
+                className="font-display font-bold uppercase text-[11px] text-[var(--editorial-primary)] hover:underline cursor-pointer"
+              >
+                Usar como resumen 30s
+              </button>
+            </div>
+          )}
+          {aiSuggestions.seoDescription && (
+            <div className="space-y-1">
+              <p className="font-display font-bold uppercase text-[11px]">Meta descripción SEO</p>
+              <p className="text-[var(--editorial-ink)]">{aiSuggestions.seoDescription}</p>
+              <button
+                type="button"
+                onClick={() => setSeoDescription(aiSuggestions.seoDescription || '')}
+                className="font-display font-bold uppercase text-[11px] text-[var(--editorial-primary)] hover:underline cursor-pointer"
+              >
+                Aplicar en SEO
+              </button>
+            </div>
+          )}
+          {aiSuggestions.tags && aiSuggestions.tags.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-display font-bold uppercase text-[11px]">Etiquetas sugeridas:</span>
+              {aiSuggestions.tags.map((tg) => (
+                <button
+                  key={tg}
+                  type="button"
+                  onClick={() => addTag(tg)}
+                  className="px-2.5 py-0.5 rounded-full border border-[var(--editorial-border)] hover:border-[var(--editorial-primary)] cursor-pointer"
+                >
+                  + #{tg}
+                </button>
+              ))}
+            </div>
+          )}
+          {aiSuggestions.clarityNotes && aiSuggestions.clarityNotes.length > 0 && (
+            <ul className="list-disc pl-4 space-y-0.5 text-[var(--editorial-muted)]">
+              {aiSuggestions.clarityNotes.map((n, ni) => (
+                <li key={ni}>{n}</li>
               ))}
             </ul>
           )}
         </div>
       )}
+
+      <RevisionsModal
+        open={revisionsOpen}
+        onClose={() => setRevisionsOpen(false)}
+        postId={effectiveInitialPost?.id}
+        revisions={combinedRevisions}
+        savingRevision={savingRevision}
+        onCreateSnapshot={() => void saveRevisionSnapshot('Versión manual', Boolean(effectiveInitialPost?.id))}
+        onRestoreRevision={(rev) => {
+          setTitle(rev.title);
+          setSubtitle(rev.subtitle || '');
+          setBlocks(rev.blocks);
+          setRevisionsOpen(false);
+          setNotice(`Versión restaurada (${rev.label}).`);
+        }}
+      />
 
       {uploadProgress !== null && (
         <div className="rounded-xl border border-neutral-300 dark:border-neutral-700 bg-[#F8F6F1] dark:bg-[#1A1A1A] p-3 space-y-1.5">
@@ -1732,11 +1989,116 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
             ))}
           </div>
 
+          {/* Journalism 2026: Summary 30s, Fact-Check, Region & Glossary */}
+          <div className="rounded-2xl border border-neutral-300 dark:border-neutral-800 p-4 space-y-3 bg-[#F8F6F1]/40 dark:bg-[#171717]">
+            <p className="inline-flex items-center gap-1.5 font-display text-xs font-bold uppercase tracking-wider">
+              <BookOpen className="w-3.5 h-3.5 text-[var(--editorial-primary)]" />
+              Contexto periodístico, verificación y territorio
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-display font-bold uppercase text-neutral-500 mb-1">
+                  Estado de verificación (opcional)
+                </label>
+                <select
+                  value={factCheckStatus}
+                  onChange={(e) => setFactCheckStatus(e.target.value as FactCheckStatus | '')}
+                  className="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-[#1E1E1E] border border-neutral-300 dark:border-neutral-700 text-xs"
+                >
+                  <option value="">Sin etiqueta específica</option>
+                  <option value="verified">Datos verificados</option>
+                  <option value="contrasted">Fuentes contrastadas</option>
+                  <option value="opinion">Columna de opinión</option>
+                  <option value="developing">Noticia en desarrollo</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-display font-bold uppercase text-neutral-500 mb-1">
+                  Región / Territorio (ej. Tolima, Andina, Caribe, Nacional)
+                </label>
+                <input
+                  type="text"
+                  maxLength={80}
+                  value={regionTag}
+                  onChange={(e) => setRegionTag(e.target.value)}
+                  placeholder="Ej. Tolima / Ibagué"
+                  className="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-[#1E1E1E] border border-neutral-300 dark:border-neutral-700 text-xs"
+                />
+              </div>
+            </div>
+            <div>
+              <div className="flex justify-between items-center mb-1">
+                <label className="text-[11px] font-display font-bold uppercase text-neutral-500">
+                  Lectura en 30 segundos (opcional)
+                </label>
+                <span className="font-tabular text-[11px] text-neutral-500">{summary30s.length}/800</span>
+              </div>
+              <textarea
+                rows={2}
+                maxLength={800}
+                value={summary30s}
+                onChange={(e) => setSummary30s(e.target.value)}
+                placeholder="Síntesis ejecutiva de 2 o 3 líneas para lectores con poco tiempo..."
+                className="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-[#1E1E1E] border border-neutral-300 dark:border-neutral-700 text-xs"
+              />
+            </div>
+            <div className="space-y-2 pt-1 border-t border-neutral-200 dark:border-neutral-800">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-display font-bold uppercase text-neutral-500">
+                  Glosario de términos técnicos ({glossaryTerms.length}/30)
+                </span>
+                <button
+                  type="button"
+                  disabled={glossaryTerms.length >= 30}
+                  onClick={() => setGlossaryTerms((prev) => [...prev, { term: '', definition: '' }])}
+                  className="px-2.5 py-1 rounded-full border border-neutral-300 dark:border-neutral-700 text-[11px] font-display font-bold uppercase cursor-pointer disabled:opacity-50"
+                >
+                  + Añadir término
+                </button>
+              </div>
+              {glossaryTerms.map((g, gi) => (
+                <div key={gi} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                  <input
+                    type="text"
+                    maxLength={80}
+                    value={g.term}
+                    onChange={(e) =>
+                      setGlossaryTerms((prev) =>
+                        prev.map((x, j) => (j === gi ? { ...x, term: e.target.value } : x))
+                      )
+                    }
+                    placeholder="Término o sigla"
+                    className="sm:col-span-4 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#1E1E1E] border border-neutral-300 dark:border-neutral-700 text-xs font-bold"
+                  />
+                  <input
+                    type="text"
+                    maxLength={320}
+                    value={g.definition}
+                    onChange={(e) =>
+                      setGlossaryTerms((prev) =>
+                        prev.map((x, j) => (j === gi ? { ...x, definition: e.target.value } : x))
+                      )
+                    }
+                    placeholder="Definición clara para el lector"
+                    className="sm:col-span-7 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#1E1E1E] border border-neutral-300 dark:border-neutral-700 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setGlossaryTerms((prev) => prev.filter((_, j) => j !== gi))}
+                    className="sm:col-span-1 text-xs text-red-600 font-display font-bold uppercase cursor-pointer"
+                  >
+                    Quitar
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
           {/* Block Editor Canvas */}
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-display text-xs font-bold uppercase tracking-wider">
-                Bloques del cuerpo ({blocks.length}) — Usa **negritas**, *cursivas*, [texto](https://enlace) y [1] para notas al pie
+                Bloques del cuerpo ({blocks.length}) — Arrastra para reordenar · Usa **negritas**, *cursivas*, [texto](https://enlace) y [1] para notas al pie
               </span>
             </div>
 
@@ -1745,8 +2107,18 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
                 key={block.id}
                 block={block}
                 index={idx}
+                isFocused={focusedBlockIdx === idx}
+                isDragOver={dragOverBlockIdx === idx && draggedBlockIdx !== idx}
                 setBlocks={setBlocks}
                 onMoveBlock={moveBlock}
+                onFocusBlock={setFocusedBlockIdx}
+                onDragStartBlock={setDraggedBlockIdx}
+                onDragOverBlock={setDragOverBlockIdx}
+                onDropOnBlock={handleDropBlock}
+                onDragEndBlock={() => {
+                  setDraggedBlockIdx(null);
+                  setDragOverBlockIdx(null);
+                }}
                 onUploadAsset={handleUploadAsset}
                 onUploadDocument={handleUploadDocument}
                 onRequestCropBlockImage={(blockId, srcUrl) =>
@@ -1776,6 +2148,7 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
                   ['timeline', 'Línea de tiempo'],
                   ['table', 'Tabla'],
                   ['social_embed', 'Red social'],
+                  ['poll', 'Encuesta'],
                   ['divider', 'Separador'],
                 ] as const
               ).map(([bType, label]) => (
@@ -2073,6 +2446,10 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
             coverAlt={coverAlt}
             title={title}
             subtitle={subtitle}
+            summary30s={summary30s}
+            factCheckStatus={factCheckStatus}
+            regionTag={regionTag}
+            glossaryTerms={glossaryTerms}
             mediaUrl={mediaUrl}
             mediaSubtitlesUrl={mediaSubtitlesUrl}
             sensitiveContent={sensitiveContent}
