@@ -98,6 +98,7 @@ export const AdminPanel: React.FC = () => {
   const {
     firebaseUser,
     isAdmin,
+    authReady,
     adminDiagnostics,
     refreshUserDocs,
     sendCurrentUserVerificationEmail,
@@ -143,7 +144,7 @@ export const AdminPanel: React.FC = () => {
   }, [siteConfig]);
 
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!authReady || !isAdmin) return;
 
     const u0 = onSnapshot(
       collection(db, 'admin_private'),
@@ -260,7 +261,7 @@ export const AdminPanel: React.FC = () => {
       u9();
       u10();
     };
-  }, [isAdmin]);
+  }, [authReady, isAdmin]);
 
   const notify = (msg: string) => {
     setFeedback(msg);

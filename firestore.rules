@@ -1126,7 +1126,14 @@ service cloud.firestore {
 
       // Post Revisions (Editorial version history)
       match /revisions/{revId} {
-        allow get, list: if isValidId(postId) && isValidId(revId) && (
+        allow get: if isValidId(postId) && isValidId(revId) && (
+          isAdmin() ||
+          (
+            isActiveCollaborator() &&
+            get(/databases/$(database)/documents/posts/$(postId)).data.authorId == request.auth.uid
+          )
+        );
+        allow list: if isValidId(postId) && (
           isAdmin() ||
           (
             isActiveCollaborator() &&
@@ -1297,7 +1304,8 @@ service cloud.firestore {
 
     // Deleted Collaborators Trash Bin (30-day restore / purge, Admin only)
     match /deleted_collaborators_trash/{uid} {
-      allow get, list, create, update, delete: if isValidId(uid) && isAdmin();
+      allow list: if isAdmin();
+      allow get, create, update, delete: if isValidId(uid) && isAdmin();
     }
 
     // In-App Notifications (Collaborators & Admins)
@@ -1330,7 +1338,8 @@ service cloud.firestore {
 
     // Real-Time Internal Redaction Chat (Strictly Active Collaborators & Admins ONLY)
     match /chat_rooms/{roomId} {
-      allow get, list: if isValidId(roomId) && (isAdmin() || isActiveCollaborator());
+      allow get: if isValidId(roomId) && (isAdmin() || isActiveCollaborator());
+      allow list: if isAdmin() || isActiveCollaborator();
       allow create: if isValidId(roomId) && (
         isAdmin() ||
         (
@@ -1357,7 +1366,8 @@ service cloud.firestore {
       allow delete: if isValidId(roomId) && isAdmin();
 
       match /messages/{messageId} {
-        allow get, list: if isValidId(roomId) && isValidId(messageId) && (isAdmin() || isActiveCollaborator());
+        allow get: if isValidId(roomId) && isValidId(messageId) && (isAdmin() || isActiveCollaborator());
+        allow list: if isValidId(roomId) && (isAdmin() || isActiveCollaborator());
         allow create: if isValidId(roomId) && isValidId(messageId) &&
           (
             isAdmin() ||
@@ -1420,7 +1430,8 @@ service cloud.firestore {
 
     // Confidential Editorial Tips Dropbox (/buzon-seguro) - Admin read/manage only
     match /editorial_tips/{tipId} {
-      allow get, list, update, delete: if isValidId(tipId) && isAdmin();
+      allow list: if isAdmin();
+      allow get, update, delete: if isValidId(tipId) && isAdmin();
       allow create: if isValidId(tipId) &&
         incoming().keys().hasAll(['id', 'subject', 'details', 'status', 'createdAt']) &&
         incoming().keys().hasOnly(['id', 'subject', 'details', 'region', 'contactOptional', 'attachmentNote', 'status', 'createdAt']) &&
@@ -1436,7 +1447,8 @@ service cloud.firestore {
 
     // Interactive Poll Votes inside Articles
     match /post_polls/{pollId}/votes/{voteId} {
-      allow get, list: if isValidId(pollId) && isValidId(voteId);
+      allow get: if isValidId(pollId) && isValidId(voteId);
+      allow list: if isValidId(pollId);
       allow create: if isValidId(pollId) && isValidId(voteId) &&
         incoming().keys().hasAll(['id', 'pollId', 'postId', 'optionIndex', 'createdAt']) &&
         incoming().keys().hasOnly(['id', 'pollId', 'postId', 'optionIndex', 'createdAt']) &&

@@ -1,4 +1,5 @@
 import express from 'express';
+import { createServer } from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, Type } from '@google/genai';
@@ -325,6 +326,7 @@ ${items}
 
 async function startServer() {
   const app = express();
+  const httpServer = createServer(app);
   const port = Number(process.env.PORT) || 3000;
 
   app.use(express.json());
@@ -673,7 +675,10 @@ ${postUrls}
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        ws: { server: httpServer },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -685,7 +690,7 @@ ${postUrls}
     });
   }
 
-  app.listen(port, '0.0.0.0', () => {
+  httpServer.listen(port, '0.0.0.0', () => {
     console.log(`Server listening on http://0.0.0.0:${port}`);
     if (process.env.ENABLE_INACTIVITY_CRON === 'true') {
       setInterval(() => {

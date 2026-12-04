@@ -644,7 +644,7 @@ describe('Phase 2: Inactive Collaborator Lifecycle & Rules Coverage', () => {
 
   it('enforces admin-only trash and recipient-scoped notifications in firestore.rules', () => {
     const rules = fs.readFileSync('firestore.rules', 'utf8');
-    assert.match(rules, /match \/deleted_collaborators_trash\/\{uid\} \{\s*allow get, list, create, update, delete: if isValidId\(uid\) && isAdmin\(\);/);
+    assert.match(rules, /match \/deleted_collaborators_trash\/\{uid\} \{\s*allow list: if isAdmin\(\);\s*allow get, create, update, delete: if isValidId\(uid\) && isAdmin\(\);/);
     assert.match(rules, /match \/user_notifications\/\{notifId\}/);
     assert.match(rules, /'inactivityAutoEnabled', 'inactivityDeletionDays', 'inactivityReassignTarget'/);
   });
@@ -655,11 +655,11 @@ describe('Phase 3: Internal Redaction Chat Rules & Storage Isolation', () => {
     const rules = fs.readFileSync('firestore.rules', 'utf8');
     const storageRules = fs.readFileSync('storage.rules', 'utf8');
 
-    assert.match(rules, /match \/chat_rooms\/\{roomId\} \{\s*allow get, list: if isValidId\(roomId\) && \(isAdmin\(\) \|\| isActiveCollaborator\(\)\);/);
+    assert.match(rules, /match \/chat_rooms\/\{roomId\} \{\s*allow get: if isValidId\(roomId\) && \(isAdmin\(\) \|\| isActiveCollaborator\(\)\);\s*allow list: if isAdmin\(\) \|\| isActiveCollaborator\(\);/);
+    assert.match(rules, /match \/messages\/\{messageId\} \{\s*allow get: if isValidId\(roomId\) && isValidId\(messageId\) && \(isAdmin\(\) \|\| isActiveCollaborator\(\)\);\s*allow list: if isValidId\(roomId\) && \(isAdmin\(\) \|\| isActiveCollaborator\(\)\);/);
     assert.match(rules, /roomId != 'announcements'/);
     assert.match(rules, /generalChatEnabled != false/);
     assert.match(rules, /incoming\(\)\.senderUid == request\.auth\.uid/);
-    assert.match(rules, /match \/messages\/\{messageId\}/);
     assert.match(storageRules, /match \/chat\/\{uid\}\/\{roomId\}\/\{\w+\=\*\*\}/);
     assert.match(storageRules, /25 \* 1024 \* 1024/);
   });
@@ -668,12 +668,13 @@ describe('Phase 3: Internal Redaction Chat Rules & Storage Isolation', () => {
 describe('Phase 4: Reader Polls, Secure Tip Dropbox, Newsletter Topics & Server AI Endpoints', () => {
   it('enforces strict rules on editorial_tips, post_polls, newsletter topics, and SiteConfig donation fields', () => {
     const rules = fs.readFileSync('firestore.rules', 'utf8');
-    assert.match(rules, /match \/editorial_tips\/\{tipId\} \{\s*allow get, list, update, delete: if isValidId\(tipId\) && isAdmin\(\);/);
+    assert.match(rules, /match \/editorial_tips\/\{tipId\} \{\s*allow list: if isAdmin\(\);\s*allow get, update, delete: if isValidId\(tipId\) && isAdmin\(\);/);
     assert.match(rules, /incoming\(\)\.status == 'new'/);
-    assert.match(rules, /match \/post_polls\/\{pollId\}\/votes\/\{voteId\}/);
+    assert.match(rules, /match \/post_polls\/\{pollId\}\/votes\/\{voteId\} \{\s*allow get: if isValidId\(pollId\) && isValidId\(voteId\);\s*allow list: if isValidId\(pollId\);/);
     assert.match(rules, /incoming\(\)\.pollId == pollId/);
     assert.match(rules, /'topics'/);
     assert.match(rules, /'donationsEnabled', 'donationProvider', 'donationUrl', 'donationMonthlyUrl', 'donationDescription'/);
+    assert.doesNotMatch(rules, /allow\s+get\s*,\s*list[^;]*isValidId\(/);
   });
 
   it('implements server-only Gemini 4 Hydrogen endpoints with RBAC and zero banned sampling params', () => {

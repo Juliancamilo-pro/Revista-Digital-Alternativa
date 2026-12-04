@@ -69,7 +69,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
   compact = false,
   onCloseDrawer,
 }) => {
-  const { firebaseUser, isAdmin, isActiveCollaborator, collaboratorProfile, userAccount } = useAuth();
+  const { firebaseUser, authReady, isAdmin, isActiveCollaborator, collaboratorProfile, userAccount } = useAuth();
   const {
     siteConfig,
     collaborators,
@@ -117,16 +117,16 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
   }, [initialRoomId]);
 
   useEffect(() => {
-    if (!myUid || (!isAdmin && !isActiveCollaborator)) return;
+    if (!authReady || !myUid || (!isAdmin && !isActiveCollaborator)) return;
     ensureDefaultChatRooms({
       uid: myUid,
       isAdmin,
       generalChatEnabled: siteConfig.generalChatEnabled !== false,
     }).catch(() => undefined);
-  }, [myUid, isAdmin, isActiveCollaborator, siteConfig.generalChatEnabled]);
+  }, [authReady, myUid, isAdmin, isActiveCollaborator, siteConfig.generalChatEnabled]);
 
   useEffect(() => {
-    if (!myUid || (!isAdmin && !isActiveCollaborator)) return;
+    if (!authReady || !myUid || (!isAdmin && !isActiveCollaborator)) return;
     const unsub = onSnapshot(
       collection(db, 'chat_rooms'),
       (snap) => {
@@ -136,7 +136,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
       (err) => console.warn('chat_rooms listener:', err)
     );
     return () => unsub();
-  }, [myUid, isAdmin, isActiveCollaborator]);
+  }, [authReady, myUid, isAdmin, isActiveCollaborator]);
 
   const visibleRooms = useMemo(() => {
     const q = roomSearch.trim().toLowerCase();
@@ -174,7 +174,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
   );
 
   useEffect(() => {
-    if (!activeRoom || !myUid) {
+    if (!authReady || !activeRoom || !myUid || (!isAdmin && !isActiveCollaborator)) {
       setMessages([]);
       return;
     }
@@ -193,7 +193,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
       (err) => console.warn('chat messages listener:', err)
     );
     return () => unsub();
-  }, [activeRoom?.id, myUid]);
+  }, [authReady, activeRoom?.id, myUid, isAdmin, isActiveCollaborator]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });

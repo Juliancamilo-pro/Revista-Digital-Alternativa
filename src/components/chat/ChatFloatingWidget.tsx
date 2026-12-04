@@ -8,12 +8,12 @@ import { ChatRoom } from '../../types/editorial';
 import { ChatWorkspace } from './ChatWorkspace';
 
 export const ChatFloatingWidget: React.FC = () => {
-  const { firebaseUser, isAdmin, isActiveCollaborator } = useAuth();
+  const { firebaseUser, authReady, isAdmin, isActiveCollaborator } = useAuth();
   const { currentTrack } = useMediaPlayer();
   const [open, setOpen] = useState(false);
   const [rooms, setRooms] = useState<ChatRoom[]>([]);
 
-  const allowed = Boolean(firebaseUser && (isAdmin || isActiveCollaborator));
+  const allowed = Boolean(authReady && firebaseUser && (isAdmin || isActiveCollaborator));
   const uid = firebaseUser?.uid || '';
 
   useEffect(() => {

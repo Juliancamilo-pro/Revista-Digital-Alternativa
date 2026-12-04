@@ -230,8 +230,9 @@ export async function restoreCollaboratorFromTrash(
   batch.delete(doc(db, 'deleted_collaborators_trash', trashItem.uid));
   await batch.commit();
 
-  await setDoc(doc(db, 'user_notifications', generateId('notif')), {
-    id: generateId('notif'),
+  const restoreNotifId = generateId('notif');
+  await setDoc(doc(db, 'user_notifications', restoreNotifId), {
+    id: restoreNotifId,
     recipientUid: trashItem.uid,
     type: 'system',
     title: 'Cuenta de colaborador restaurada',
