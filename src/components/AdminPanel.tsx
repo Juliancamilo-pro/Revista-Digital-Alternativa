@@ -61,6 +61,7 @@ import { TaxonomyTab } from './admin/TaxonomyTab';
 import { TextsAndModulesEditor } from './admin/TextsAndModulesEditor';
 import { ThemesTab } from './admin/ThemesTab';
 import {
+  EDITORIAL_CONTAINER_CLASS,
   EditorialButton,
   EditorialNotice,
   EditorialStatCard,
@@ -395,29 +396,30 @@ export const AdminPanel: React.FC = () => {
     };
 
     return (
-      <main className="max-w-2xl mx-auto px-4 py-14 space-y-6">
-        <div className="text-center space-y-3">
-          <p className="font-display text-xs font-bold uppercase tracking-[0.16em] text-[var(--editorial-primary)]">
-            Sala de control editorial
-          </p>
-          <h1 className="font-display text-3xl sm:text-4xl font-extrabold uppercase tracking-tight">
-            Acceso exclusivo de administración
-          </h1>
-          <p className="text-[var(--editorial-muted)] text-sm max-w-md mx-auto">
-            {firebaseUser
-              ? adminDiagnostics.reason
-              : 'Inicia sesión con la cuenta de administrador para gestionar la revista.'}
-          </p>
-        </div>
-
-        {!firebaseUser ? (
-          <div className="text-center">
-            <EditorialButton size="lg" onClick={() => setAuthModalOpen(true)}>
-              Iniciar sesión
-            </EditorialButton>
+      <main className={`${EDITORIAL_CONTAINER_CLASS} py-14 sm:py-20`}>
+        <div className="max-w-2xl mx-auto space-y-6">
+          <div className="text-center space-y-3">
+            <p className="font-display text-xs font-bold uppercase tracking-[0.16em] text-[var(--editorial-primary)]">
+              Sala de control editorial
+            </p>
+            <h1 className="font-display text-3xl sm:text-4xl font-extrabold uppercase tracking-tight headline-balance">
+              Acceso exclusivo de administración
+            </h1>
+            <p className="text-[var(--editorial-muted)] text-sm max-w-md mx-auto">
+              {firebaseUser
+                ? adminDiagnostics.reason
+                : 'Inicia sesión con la cuenta de administrador para gestionar la revista.'}
+            </p>
           </div>
-        ) : (
-          <div className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-5 sm:p-6 space-y-4 text-left">
+
+          {!firebaseUser ? (
+            <div className="text-center">
+              <EditorialButton size="lg" onClick={() => setAuthModalOpen(true)}>
+                Iniciar sesión
+              </EditorialButton>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-5 sm:p-6 space-y-4 text-left">
             <div className="flex items-center justify-between gap-2 border-b border-[var(--editorial-border)] pb-3">
               <span className="font-display text-xs font-bold uppercase tracking-wider text-[var(--editorial-primary)]">
                 Diagnóstico de permisos de administrador
@@ -490,6 +492,7 @@ export const AdminPanel: React.FC = () => {
             </div>
           </div>
         )}
+        </div>
       </main>
     );
   }
@@ -541,7 +544,7 @@ export const AdminPanel: React.FC = () => {
 
   if (editingPost !== undefined) {
     return (
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+      <main className={`${EDITORIAL_CONTAINER_CLASS} py-8 sm:py-10`}>
         <Suspense
           fallback={
             <div className="py-12 text-center text-sm text-[var(--editorial-muted)]">
@@ -571,7 +574,7 @@ export const AdminPanel: React.FC = () => {
   }
 
   return (
-    <main className="max-w-[1360px] mx-auto px-4 sm:px-6 py-7 sm:py-9 space-y-6">
+    <main className={`${EDITORIAL_CONTAINER_CLASS} py-7 sm:py-9 space-y-6`}>
       <div className="border-b border-[var(--editorial-border)] pb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1">
           <p className="font-display text-xs font-bold uppercase tracking-[0.16em] text-[var(--editorial-primary)]">
@@ -665,7 +668,7 @@ export const AdminPanel: React.FC = () => {
                       key={item.id}
                       type="button"
                       onClick={() => setTab(item.id)}
-                      className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left text-xs font-display font-bold uppercase tracking-wide transition-colors cursor-pointer ${
+                      className={`w-full flex items-center justify-between gap-2 px-3 min-h-[40px] rounded-xl text-left text-xs font-display font-bold uppercase tracking-wide transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--editorial-primary)] ${
                         active
                           ? 'bg-[var(--editorial-primary)] text-white shadow-xs'
                           : 'text-[var(--editorial-ink)] hover:bg-[var(--editorial-surface-subtle)]'

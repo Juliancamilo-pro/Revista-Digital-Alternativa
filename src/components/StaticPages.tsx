@@ -14,6 +14,7 @@ import {
 import { ArticleCard } from './ArticleCard';
 import { AuthorDossierCard } from './AuthorDossierCard';
 import {
+  EDITORIAL_CONTAINER_CLASS,
   EditorialButton,
   EditorialNotice,
   EmptyState,
@@ -26,32 +27,34 @@ export const AboutPage: React.FC = () => {
   const hasAbout = Boolean(siteConfig.aboutText?.trim());
 
   return (
-    <main className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-12 space-y-6 animate-fade-up">
-      <header className="border-b border-[var(--editorial-border)] pb-5 space-y-2">
-        <p className="font-display text-xs font-bold uppercase tracking-[0.16em] text-[var(--editorial-primary)]">
-          Identidad editorial
-        </p>
-        <h1 className="font-display text-4xl sm:text-5xl font-extrabold uppercase tracking-tight">
-          Quiénes somos
-        </h1>
-        <p className="font-display text-xs font-bold uppercase tracking-widest text-[var(--editorial-muted)]">
-          Hecho en el Tolima, para Colombia
-        </p>
-      </header>
+    <main className={`${EDITORIAL_CONTAINER_CLASS} py-10 sm:py-12 animate-fade-up`}>
+      <div className="max-w-[65ch] mx-auto space-y-6">
+        <header className="border-b border-[var(--editorial-border)] pb-5 space-y-2">
+          <p className="font-display text-xs font-bold uppercase tracking-[0.16em] text-[var(--editorial-primary)]">
+            Identidad editorial
+          </p>
+          <h1 className="font-display text-4xl sm:text-5xl font-extrabold uppercase tracking-tight headline-balance">
+            Quiénes somos
+          </h1>
+          <p className="font-display text-xs font-bold uppercase tracking-widest text-[var(--editorial-muted)]">
+            Hecho en el Tolima, para Colombia
+          </p>
+        </header>
 
-      {hasAbout ? (
-        <div className="editorial-prose text-lg leading-relaxed whitespace-pre-line font-editorial text-[var(--editorial-ink)]">
-          {siteConfig.aboutText}
-        </div>
-      ) : (
-        <div className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-6 text-base text-[var(--editorial-muted)] leading-relaxed">
-          La presentación institucional de {siteConfig.siteName} está siendo actualizada por el equipo editorial.
-        </div>
-      )}
+        {hasAbout ? (
+          <div className="editorial-prose text-lg leading-relaxed whitespace-pre-line font-editorial text-[var(--editorial-ink)]">
+            {siteConfig.aboutText}
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-6 text-base text-[var(--editorial-muted)] leading-relaxed">
+            La presentación institucional de {siteConfig.siteName} está siendo actualizada por el equipo editorial.
+          </div>
+        )}
 
-      {siteConfig.authorLiabilityNotice?.trim() && (
-        <EditorialNotice tone="info">{siteConfig.authorLiabilityNotice}</EditorialNotice>
-      )}
+        {siteConfig.authorLiabilityNotice?.trim() && (
+          <EditorialNotice tone="info">{siteConfig.authorLiabilityNotice}</EditorialNotice>
+        )}
+      </div>
     </main>
   );
 };
@@ -60,18 +63,19 @@ export const HowWeWorkPage: React.FC = () => {
   const { siteConfig, navigate } = useSite();
 
   return (
-    <main className="max-w-4xl mx-auto px-4 sm:px-6 py-10 sm:py-12 space-y-8 animate-fade-up">
-      <header className="space-y-2 border-b border-[var(--editorial-border)] pb-6">
-        <p className="font-display text-xs font-bold uppercase tracking-[0.16em] text-[var(--editorial-primary)]">
-          Transparencia y rigor periodístico
-        </p>
-        <h1 className="font-display text-4xl sm:text-5xl font-extrabold uppercase tracking-tight">
-          Cómo trabajamos
-        </h1>
-        <p className="text-base text-[var(--editorial-muted)]">
-          Estándares editoriales, verificación de fuentes, financiación abierta y política de correcciones públicas de {siteConfig.siteName}.
-        </p>
-      </header>
+    <main className={`${EDITORIAL_CONTAINER_CLASS} py-10 sm:py-12 animate-fade-up`}>
+      <div className="max-w-4xl mx-auto space-y-8">
+        <header className="space-y-2 border-b border-[var(--editorial-border)] pb-6">
+          <p className="font-display text-xs font-bold uppercase tracking-[0.16em] text-[var(--editorial-primary)]">
+            Transparencia y rigor periodístico
+          </p>
+          <h1 className="font-display text-4xl sm:text-5xl font-extrabold uppercase tracking-tight headline-balance">
+            Cómo trabajamos
+          </h1>
+          <p className="text-base text-[var(--editorial-muted)] max-w-[65ch]">
+            Estándares editoriales, verificación de fuentes, financiación abierta y política de correcciones públicas de {siteConfig.siteName}.
+          </p>
+        </header>
 
       <section className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-6 sm:p-8 space-y-3">
         <h2 className="font-display text-2xl font-extrabold uppercase tracking-tight flex items-center gap-2">
@@ -155,6 +159,7 @@ export const HowWeWorkPage: React.FC = () => {
           <span>Ir al buzón seguro</span>
         </EditorialButton>
       </div>
+      </div>
     </main>
   );
 };
@@ -163,24 +168,26 @@ export const LegalPage: React.FC<{ kind: 'terms' | 'privacy' }> = ({ kind }) => 
   const { siteConfig } = useSite();
   const body = kind === 'terms' ? siteConfig.termsText : siteConfig.privacyText;
   return (
-    <main className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-12 space-y-6 animate-fade-up">
-      <header className="border-b border-[var(--editorial-border)] pb-5 space-y-1.5">
-        <p className="font-display text-xs font-bold uppercase tracking-[0.16em] text-[var(--editorial-primary)]">
-          Marco legal y editorial
-        </p>
-        <h1 className="font-display text-4xl font-extrabold uppercase tracking-tight">
-          {kind === 'terms' ? 'Términos y condiciones' : 'Política de privacidad'}
-        </h1>
-      </header>
-      {body?.trim() ? (
-        <div className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-6 sm:p-8 text-base leading-relaxed whitespace-pre-line font-editorial text-[var(--editorial-ink)]">
-          {body}
-        </div>
-      ) : (
-        <EditorialNotice tone="info">
-          Documento en actualización por parte de la administración del medio.
-        </EditorialNotice>
-      )}
+    <main className={`${EDITORIAL_CONTAINER_CLASS} py-10 sm:py-12 animate-fade-up`}>
+      <div className="max-w-[65ch] mx-auto space-y-6">
+        <header className="border-b border-[var(--editorial-border)] pb-5 space-y-1.5">
+          <p className="font-display text-xs font-bold uppercase tracking-[0.16em] text-[var(--editorial-primary)]">
+            Marco legal y editorial
+          </p>
+          <h1 className="font-display text-4xl font-extrabold uppercase tracking-tight headline-balance">
+            {kind === 'terms' ? 'Términos y condiciones' : 'Política de privacidad'}
+          </h1>
+        </header>
+        {body?.trim() ? (
+          <div className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-6 sm:p-8 text-base leading-relaxed whitespace-pre-line font-editorial text-[var(--editorial-ink)]">
+            {body}
+          </div>
+        ) : (
+          <EditorialNotice tone="info">
+            Documento en actualización por parte de la administración del medio.
+          </EditorialNotice>
+        )}
+      </div>
     </main>
   );
 };
@@ -258,36 +265,37 @@ export const ContactRectificationPage: React.FC = () => {
   };
 
   return (
-    <main className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-12 space-y-6 animate-fade-up">
-      <header className="border-b border-[var(--editorial-border)] pb-5 space-y-2">
-        <p className="font-display text-xs font-bold uppercase tracking-[0.16em] text-[var(--editorial-primary)]">
-          Transparencia y derecho de réplica
-        </p>
-        <h1 className="font-display text-4xl font-extrabold uppercase tracking-tight">
-          Contacto y rectificaciones
-        </h1>
-        <p className="text-base text-[var(--editorial-muted)] leading-relaxed">
-          {contactEmail ? (
-            <>
-              También puedes escribirnos directamente a{' '}
-              <a
-                href={`mailto:${contactEmail}`}
-                className="underline text-[var(--editorial-primary)] font-medium"
-              >
-                {contactEmail}
-              </a>
-              . Todas las solicitudes llegan directamente al panel de administración.
-            </>
-          ) : (
-            'Utiliza este formulario para enviar solicitudes de rectificación, réplica o contacto editorial directamente al panel de administración.'
-          )}
-        </p>
-      </header>
+    <main className={`${EDITORIAL_CONTAINER_CLASS} py-10 sm:py-12 animate-fade-up`}>
+      <div className="max-w-3xl mx-auto space-y-6">
+        <header className="border-b border-[var(--editorial-border)] pb-5 space-y-2">
+          <p className="font-display text-xs font-bold uppercase tracking-[0.16em] text-[var(--editorial-primary)]">
+            Transparencia y derecho de réplica
+          </p>
+          <h1 className="font-display text-4xl font-extrabold uppercase tracking-tight headline-balance">
+            Contacto y rectificaciones
+          </h1>
+          <p className="text-base text-[var(--editorial-muted)] leading-relaxed">
+            {contactEmail ? (
+              <>
+                También puedes escribirnos directamente a{' '}
+                <a
+                  href={`mailto:${contactEmail}`}
+                  className="underline text-[var(--editorial-primary)] font-medium"
+                >
+                  {contactEmail}
+                </a>
+                . Todas las solicitudes llegan directamente al panel de administración.
+              </>
+            ) : (
+              'Utiliza este formulario para enviar solicitudes de rectificación, réplica o contacto editorial directamente al panel de administración.'
+            )}
+          </p>
+        </header>
 
-      <form
-        onSubmit={handleSubmit}
-        className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-6 sm:p-8 space-y-4"
-      >
+        <form
+          onSubmit={handleSubmit}
+          className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-6 sm:p-8 space-y-4"
+        >
         <input
           type="text"
           tabIndex={-1}
@@ -380,6 +388,7 @@ export const ContactRectificationPage: React.FC = () => {
           <span>{submitting ? 'Enviando...' : 'Enviar solicitud'}</span>
         </EditorialButton>
       </form>
+      </div>
     </main>
   );
 };
@@ -415,7 +424,7 @@ export const CollaboratorProfilePage: React.FC<{ uid: string }> = ({ uid }) => {
   const activeProfile = adminProfile || collabProfile;
 
   return (
-    <main className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-10 animate-fade-up">
+    <main className={`${EDITORIAL_CONTAINER_CLASS} py-10 sm:py-12 space-y-10 animate-fade-up`}>
       <AuthorDossierCard
         profile={activeProfile}
         isAdminIdentity={Boolean(adminProfile)}
@@ -440,7 +449,7 @@ export const CollaboratorProfilePage: React.FC<{ uid: string }> = ({ uid }) => {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
           {posts.map((p) => (
             <ArticleCard key={p.id} post={p} />
           ))}
@@ -456,18 +465,20 @@ export const BookmarksPage: React.FC = () => {
 
   if (!firebaseUser) {
     return (
-      <main className="max-w-3xl mx-auto px-4 py-14">
-        <EmptyState
-          icon={<Bookmark className="w-6 h-6" aria-hidden="true" />}
-          kicker="Biblioteca personal"
-          title="Artículos guardados"
-          description="Inicia sesión con tu cuenta para consultar tus lecturas guardadas y sincronizarlas entre dispositivos."
-          action={
-            <EditorialButton size="lg" onClick={() => setAuthModalOpen(true)}>
-              Iniciar sesión
-            </EditorialButton>
-          }
-        />
+      <main className={`${EDITORIAL_CONTAINER_CLASS} py-14 sm:py-20`}>
+        <div className="max-w-xl mx-auto">
+          <EmptyState
+            icon={<Bookmark className="w-6 h-6" aria-hidden="true" />}
+            kicker="Biblioteca personal"
+            title="Artículos guardados"
+            description="Inicia sesión con tu cuenta para consultar tus lecturas guardadas y sincronizarlas entre dispositivos."
+            action={
+              <EditorialButton size="lg" onClick={() => setAuthModalOpen(true)}>
+                Iniciar sesión
+              </EditorialButton>
+            }
+          />
+        </div>
       </main>
     );
   }
@@ -477,7 +488,7 @@ export const BookmarksPage: React.FC = () => {
     .filter((p): p is NonNullable<typeof p> => Boolean(p));
 
   return (
-    <main className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-7 animate-fade-up">
+    <main className={`${EDITORIAL_CONTAINER_CLASS} py-10 sm:py-12 space-y-7 animate-fade-up`}>
       <SectionHeader
         kicker="Lecturas reservadas"
         title={`Mis artículos guardados (${bookmarks.length})`}
@@ -491,7 +502,7 @@ export const BookmarksPage: React.FC = () => {
           action={<EditorialButton onClick={() => navigate('/')}>Explorar portada</EditorialButton>}
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
           {savedPosts.map((p) => (
             <ArticleCard key={p.id} post={p} />
           ))}
@@ -512,20 +523,22 @@ export const FeedXmlPage: React.FC<{ kind: 'rss' | 'sitemap' }> = ({ kind }) => 
   const mime = kind === 'rss' ? 'application/rss+xml;charset=utf-8' : 'application/xml;charset=utf-8';
 
   return (
-    <main className="max-w-4xl mx-auto px-4 sm:px-6 py-10 space-y-5">
-      <SectionHeader
-        kicker="Sindicación y rastreo"
-        title={kind === 'rss' ? 'Feed RSS 2.0' : 'Mapa del sitio XML'}
-        action={
-          <EditorialButton onClick={() => downloadTextFile(filename, xml, mime)}>
-            <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Descargar {filename}</span>
-          </EditorialButton>
-        }
-      />
-      <pre className="p-5 rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] overflow-x-auto text-xs font-tabular leading-relaxed">
-        {xml}
-      </pre>
+    <main className={`${EDITORIAL_CONTAINER_CLASS} py-10 sm:py-12`}>
+      <div className="max-w-4xl mx-auto space-y-5">
+        <SectionHeader
+          kicker="Sindicación y rastreo"
+          title={kind === 'rss' ? 'Feed RSS 2.0' : 'Mapa del sitio XML'}
+          action={
+            <EditorialButton onClick={() => downloadTextFile(filename, xml, mime)}>
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Descargar {filename}</span>
+            </EditorialButton>
+          }
+        />
+        <pre className="p-5 rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] overflow-x-auto text-xs font-tabular leading-relaxed">
+          {xml}
+        </pre>
+      </div>
     </main>
   );
 };

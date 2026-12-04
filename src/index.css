@@ -15,6 +15,17 @@
     --font-display: 'Barlow Condensed', system-ui, sans-serif;
     --font-serif: 'Source Serif 4', Georgia, serif;
     --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+    /* Escala unificada de diseño editorial */
+    --editorial-container-max: 1280px;
+    --editorial-radius-sm: 0.5rem;
+    --editorial-radius-md: 0.75rem;
+    --editorial-radius-lg: 1rem;
+    --editorial-radius-xl: 1.5rem;
+    --editorial-shadow-sm: 0 1px 2px rgba(17, 17, 17, 0.05);
+    --editorial-shadow-md: 0 10px 28px -12px rgba(17, 17, 17, 0.14);
+    --editorial-shadow-lg: 0 24px 56px -18px rgba(17, 17, 17, 0.24);
+    --editorial-space-section: clamp(2.5rem, 5vw, 4rem);
   }
 
   .dark {
@@ -25,6 +36,9 @@
     --editorial-muted: #A3A3A3;
     --editorial-glow: rgba(185, 28, 28, 0.22);
     --editorial-border: rgba(255, 255, 255, 0.12);
+    --editorial-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+    --editorial-shadow-md: 0 12px 30px -12px rgba(0, 0, 0, 0.55);
+    --editorial-shadow-lg: 0 24px 56px -16px rgba(0, 0, 0, 0.72);
   }
 
   html {
@@ -40,6 +54,10 @@
     background-color: var(--editorial-paper);
     color: var(--editorial-ink);
     overflow-x: hidden;
+  }
+
+  .dark body {
+    letter-spacing: 0.005em;
   }
 
   :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
@@ -83,9 +101,78 @@
   text-wrap: balance;
 }
 
+/* Contenedor editorial canónico */
+.editorial-container {
+  width: 100%;
+  max-width: var(--editorial-container-max);
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+
+@media (min-width: 640px) {
+  .editorial-container {
+    padding-inline: 1.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .editorial-container {
+    padding-inline: 2rem;
+  }
+}
+
+/* Escala tipográfica fluida */
+.editorial-h1 {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 3.8vw, 3.25rem);
+  font-weight: 800;
+  line-height: 1.03;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.editorial-h2 {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 2.4vw, 2.15rem);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.editorial-h3 {
+  font-family: var(--font-display);
+  font-size: clamp(1.2rem, 1.55vw, 1.5rem);
+  font-weight: 700;
+  line-height: 1.14;
+  text-wrap: balance;
+}
+
+.editorial-h4 {
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.editorial-body {
+  font-family: var(--font-serif);
+  font-size: clamp(1rem, 0.96rem + 0.18vw, 1.125rem);
+  line-height: 1.72;
+}
+
+.editorial-meta {
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
 .editorial-surface {
   background-color: var(--editorial-surface);
   border: 1px solid var(--editorial-border);
+  box-shadow: var(--editorial-shadow-sm);
 }
 
 .editorial-surface-subtle {

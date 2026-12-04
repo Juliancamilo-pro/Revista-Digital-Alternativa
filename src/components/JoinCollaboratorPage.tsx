@@ -14,7 +14,12 @@ import { useAuth } from '../context/AuthContext';
 import { useSite } from '../context/SiteContext';
 import { calculateAdultAgeFromBirthYear } from '../lib/utils';
 import { OutletType, PoliticalAffiliationChoice } from '../types/editorial';
-import { EditorialButton, EditorialNotice, editorialInputClass } from './ui/EditorialPrimitives';
+import {
+  EDITORIAL_CONTAINER_CLASS,
+  EditorialButton,
+  EditorialNotice,
+  editorialInputClass,
+} from './ui/EditorialPrimitives';
 
 const STEPS = [
   { id: 1, label: 'Identidad' },
@@ -178,51 +183,60 @@ export const JoinCollaboratorPage: React.FC = () => {
   };
 
   return (
-    <main className="max-w-3xl mx-auto px-4 sm:px-6 py-10 space-y-8 animate-fade-up">
-      <header className="border-b-2 border-[var(--editorial-ink)]/85 pb-5 space-y-2">
-        <p className="font-display text-xs font-bold uppercase tracking-[0.14em] text-[var(--editorial-primary)]">
-          Red de periodismo sin filtros corporativos
-        </p>
-        <h1 className="font-display text-3xl sm:text-5xl font-extrabold uppercase tracking-tight text-[var(--editorial-ink)]">
-          Únete como colaborador
-        </h1>
-        <p className="text-base text-[var(--editorial-muted)] leading-relaxed font-editorial">
-          {siteConfig.siteName} articula periodistas independientes, colectivos gráficos, pódcasts y medios alternativos. El registro requiere ser mayor de 18 años y contar con un código de invitación vigente.
-        </p>
-      </header>
+    <main className={`${EDITORIAL_CONTAINER_CLASS} py-10 sm:py-12 animate-fade-up`}>
+      <div className="max-w-3xl mx-auto space-y-8">
+        <header className="border-b-2 border-[var(--editorial-ink)]/85 pb-5 space-y-2 text-center">
+          <p className="font-display text-xs font-bold uppercase tracking-[0.14em] text-[var(--editorial-primary)]">
+            Red de periodismo sin filtros corporativos
+          </p>
+          <h1 className="font-display text-3xl sm:text-5xl font-extrabold uppercase tracking-tight headline-balance text-[var(--editorial-ink)]">
+            Únete como colaborador
+          </h1>
+          <p className="text-base text-[var(--editorial-muted)] max-w-2xl mx-auto leading-relaxed font-editorial">
+            {siteConfig.siteName} articula periodistas independientes, colectivos gráficos, pódcasts y medios alternativos. El registro requiere ser mayor de 18 años y contar con un código de invitación vigente.
+          </p>
+        </header>
 
-      {/* Indicador de progreso del asistente */}
-      <nav aria-label="Pasos de registro" className="space-y-3">
-        <ol className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {STEPS.map((s) => {
-            const isActive = step === s.id;
-            const isCompleted = step > s.id;
-            return (
-              <li
-                key={s.id}
-                className={`rounded-xl border px-3 py-2.5 flex items-center gap-2 text-xs font-display font-bold uppercase tracking-wider transition-colors ${
-                  isActive
-                    ? 'border-[var(--editorial-primary)] bg-[var(--editorial-primary)]/10 text-[var(--editorial-primary)]'
-                    : isCompleted
-                    ? 'border-emerald-600/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                    : 'border-[var(--editorial-border)] bg-[var(--editorial-surface)] text-[var(--editorial-muted)]'
-                }`}
-              >
-                <span className="w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-tabular bg-current/15 shrink-0">
-                  {isCompleted ? <Check className="w-3 h-3" /> : s.id}
-                </span>
-                <span className="truncate">{s.label}</span>
-              </li>
-            );
-          })}
-        </ol>
-        <div className="h-1.5 w-full rounded-full bg-[var(--editorial-surface-subtle)] overflow-hidden">
+        {/* Indicador de progreso del asistente */}
+        <nav aria-label="Pasos de registro" className="space-y-3">
+          <ol className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {STEPS.map((s) => {
+              const isActive = step === s.id;
+              const isCompleted = step > s.id;
+              return (
+                <li
+                  key={s.id}
+                  aria-current={isActive ? 'step' : undefined}
+                  className={`rounded-xl border px-3 py-2.5 min-h-[44px] flex items-center gap-2 text-xs font-display font-bold uppercase tracking-wider transition-colors ${
+                    isActive
+                      ? 'border-[var(--editorial-primary)] bg-[var(--editorial-primary)]/10 text-[var(--editorial-primary)]'
+                      : isCompleted
+                      ? 'border-emerald-600/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                      : 'border-[var(--editorial-border)] bg-[var(--editorial-surface)] text-[var(--editorial-muted)]'
+                  }`}
+                >
+                  <span className="w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-tabular bg-current/15 shrink-0">
+                    {isCompleted ? <Check className="w-3 h-3" /> : s.id}
+                  </span>
+                  <span className="truncate">{s.label}</span>
+                </li>
+              );
+            })}
+          </ol>
           <div
-            className="h-full bg-[var(--editorial-primary)] transition-all duration-300"
-            style={{ width: `${(step / 4) * 100}%` }}
-          />
-        </div>
-      </nav>
+            role="progressbar"
+            aria-valuenow={step}
+            aria-valuemin={1}
+            aria-valuemax={4}
+            aria-label={`Paso ${step} de 4`}
+            className="h-1.5 w-full rounded-full bg-[var(--editorial-surface-subtle)] overflow-hidden"
+          >
+            <div
+              className="h-full bg-[var(--editorial-primary)] transition-all duration-300"
+              style={{ width: `${(step / 4) * 100}%` }}
+            />
+          </div>
+        </nav>
 
       {error && <EditorialNotice tone="error">{error}</EditorialNotice>}
       {successMsg && <EditorialNotice tone="success">{successMsg}</EditorialNotice>}
@@ -413,7 +427,7 @@ export const JoinCollaboratorPage: React.FC = () => {
                       setPoliticalAffiliation(val);
                       if (val !== 'yes') setPoliticalConsentAccepted(false);
                     }}
-                    className={`px-3 py-2.5 rounded-xl border text-xs font-display font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+                    className={`px-3 min-h-[44px] rounded-xl border text-xs font-display font-bold uppercase tracking-wider cursor-pointer transition-colors ${
                       politicalAffiliation === val
                         ? 'border-[var(--editorial-primary)] bg-[var(--editorial-primary)] text-white'
                         : 'border-[var(--editorial-border)] bg-[var(--editorial-surface)]'
@@ -464,7 +478,7 @@ export const JoinCollaboratorPage: React.FC = () => {
                         className="w-10 h-10 rounded-lg object-contain border border-[var(--editorial-border)] bg-white p-0.5"
                       />
                     )}
-                    <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[var(--editorial-border)] text-xs font-display font-bold uppercase cursor-pointer hover:border-[var(--editorial-primary)]">
+                    <label className="inline-flex items-center gap-1.5 px-4 min-h-[40px] rounded-full border border-[var(--editorial-border)] text-xs font-display font-bold uppercase cursor-pointer hover:border-[var(--editorial-primary)] transition-colors">
                       <Upload className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>{partyLogoFile ? 'Cambiar logo' : 'Subir logo del partido (opcional)'}</span>
                       <input
@@ -491,7 +505,7 @@ export const JoinCollaboratorPage: React.FC = () => {
                       type="checkbox"
                       checked={politicalConsentAccepted}
                       onChange={(e) => setPoliticalConsentAccepted(e.target.checked)}
-                      className="mt-0.5"
+                      className="mt-0.5 w-4 h-4 accent-[var(--editorial-primary)]"
                     />
                     <span>
                       <strong>Consentimiento expreso (Ley 1581 de 2012):</strong> Autorizo el almacenamiento protegido de mi afiliación política únicamente para consulta administrativa y para mostrarse públicamente solo si yo lo activo en mi panel.
@@ -563,7 +577,7 @@ export const JoinCollaboratorPage: React.FC = () => {
               <label className="block font-display text-xs font-bold uppercase tracking-wider mb-1 text-[var(--editorial-primary)]">
                 Código de invitación único *
               </label>
-              <div className="flex items-center rounded-xl border border-[var(--editorial-border)] bg-[var(--editorial-paper)] focus-within:border-[var(--editorial-primary)]">
+              <div className="flex items-center min-h-[48px] rounded-xl border border-[var(--editorial-border)] bg-[var(--editorial-paper)] focus-within:border-[var(--editorial-primary)] focus-within:ring-2 focus-within:ring-[var(--editorial-primary)]/15">
                 <KeyRound className="w-4 h-4 text-[var(--editorial-primary)] ml-3.5 shrink-0" aria-hidden="true" />
                 <input
                   type="text"
@@ -619,7 +633,7 @@ export const JoinCollaboratorPage: React.FC = () => {
                 type="checkbox"
                 checked={activityConsentAccepted}
                 onChange={(e) => setActivityConsentAccepted(e.target.checked)}
-                className="mt-0.5"
+                className="mt-0.5 w-4 h-4 accent-[var(--editorial-primary)]"
               />
               <span>
                 <strong>Autorización de permanencia y datos (Ley 1581 de 2012):</strong> Entiendo que las cuentas de colaborador sin actividad durante{' '}
@@ -697,6 +711,7 @@ export const JoinCollaboratorPage: React.FC = () => {
           <p className="leading-relaxed">{siteConfig.authorLiabilityNotice}</p>
         </div>
       )}
+      </div>
     </main>
   );
 };

@@ -16,7 +16,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { FontSizeScale } from '../../context/SiteContext';
-import { formatDateEs, getEditorialKindLabel } from '../../lib/utils';
+import { areEditorialLabelsEqual, formatDateEs, getEditorialKindLabel } from '../../lib/utils';
 import { FactCheckStatus, Post } from '../../types/editorial';
 import { EditorialImage } from '../EditorialImage';
 import { EditorialButton } from '../ui/EditorialPrimitives';
@@ -78,15 +78,18 @@ export const ArticleHeader: React.FC<ArticleHeaderProps> = ({
   const headerStyle = post.headerStyle || 'classic';
   const kindLabel = getEditorialKindLabel(post.editorialKind);
   const showDistinctKind =
-    Boolean(kindLabel) &&
-    kindLabel.trim().toLowerCase() !== (post.categoryName || '').trim().toLowerCase();
+    Boolean(kindLabel) && !areEditorialLabelsEqual(kindLabel, post.categoryName);
+  const showDistinctSeries =
+    Boolean(post.seriesTitle) &&
+    !areEditorialLabelsEqual(post.seriesTitle, post.categoryName) &&
+    (!showDistinctKind || !areEditorialLabelsEqual(post.seriesTitle, kindLabel));
   const factLabel = post.factCheckStatus ? FACT_CHECK_LABELS[post.factCheckStatus] : '';
 
   return (
     <>
       {/* Encabezado y variantes de portada */}
       {coverLayout === 'overlay' && post.coverImage && post.type !== 'video' ? (
-        <header className="relative rounded-3xl overflow-hidden bg-[#111111] text-white min-h-[420px] flex items-end p-6 sm:p-10 shadow-xl">
+        <header className="relative max-w-4xl mx-auto rounded-3xl overflow-hidden bg-[#111111] text-white min-h-[420px] flex items-end p-6 sm:p-10 shadow-xl">
           <EditorialImage
             src={post.coverImage}
             alt={post.coverAlt || post.title}
@@ -112,7 +115,7 @@ export const ArticleHeader: React.FC<ArticleHeaderProps> = ({
                 {post.categoryName}
               </a>
               {showDistinctKind && <span className="text-neutral-200">· {kindLabel}</span>}
-              {post.seriesTitle && <span className="text-neutral-300">· {post.seriesTitle}</span>}
+              {showDistinctSeries && <span className="text-neutral-300">· {post.seriesTitle}</span>}
               {post.regionTag && (
                 <span className="inline-flex items-center gap-1 text-neutral-300">
                   · <MapPin className="w-3 h-3" aria-hidden="true" /> {post.regionTag}
@@ -138,7 +141,7 @@ export const ArticleHeader: React.FC<ArticleHeaderProps> = ({
         <header
           className={
             headerStyle === 'editorial'
-              ? 'rounded-3xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-6 sm:p-9 shadow-xs'
+              ? 'max-w-4xl mx-auto rounded-3xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-6 sm:p-9 shadow-xs'
               : headerStyle === 'minimal'
               ? 'text-center max-w-3xl mx-auto'
               : 'max-w-4xl mx-auto'
@@ -179,7 +182,7 @@ export const ArticleHeader: React.FC<ArticleHeaderProps> = ({
                     <span className="text-[var(--editorial-muted)]">{kindLabel}</span>
                   </>
                 )}
-                {post.seriesTitle && (
+                {showDistinctSeries && post.seriesTitle && (
                   <>
                     <span aria-hidden="true" className="text-[var(--editorial-muted)]/60">
                       ·
@@ -342,7 +345,7 @@ export const ArticleHeader: React.FC<ArticleHeaderProps> = ({
                 type="button"
                 onClick={() => setFontSize(s)}
                 aria-label={`Tamaño de letra ${s}`}
-                className={`px-2.5 py-1.5 text-xs font-display font-bold cursor-pointer transition-colors ${
+                className={`px-3 min-h-[38px] text-xs font-display font-bold cursor-pointer transition-colors ${
                   fontSize === s
                     ? 'bg-[var(--editorial-ink)] text-[var(--editorial-paper)]'
                     : 'text-[var(--editorial-muted)] hover:text-[var(--editorial-ink)]'
@@ -356,7 +359,7 @@ export const ArticleHeader: React.FC<ArticleHeaderProps> = ({
           <button
             type="button"
             onClick={() => setReadingMode(!readingMode)}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-xs font-display font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-full border text-xs font-display font-bold uppercase tracking-wider cursor-pointer transition-colors ${
               readingMode
                 ? 'bg-[var(--editorial-ink)] text-[var(--editorial-paper)] border-[var(--editorial-ink)]'
                 : 'border-[var(--editorial-border)] bg-[var(--editorial-surface)] hover:border-[var(--editorial-primary)]'
@@ -369,7 +372,7 @@ export const ArticleHeader: React.FC<ArticleHeaderProps> = ({
           <button
             type="button"
             onClick={onBookmarkClick}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-xs font-display font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-full border text-xs font-display font-bold uppercase tracking-wider cursor-pointer transition-colors ${
               isSaved
                 ? 'border-[var(--editorial-primary)] text-[var(--editorial-primary)] bg-[var(--editorial-primary)]/10'
                 : 'border-[var(--editorial-border)] bg-[var(--editorial-surface)] hover:border-[var(--editorial-primary)]'
@@ -394,7 +397,7 @@ export const ArticleHeader: React.FC<ArticleHeaderProps> = ({
             aria-label="Velocidad de lectura en voz alta"
             value={speechRate}
             onChange={(e) => setSpeechRate(Number(e.target.value))}
-            className="px-2.5 py-1 rounded-full text-xs font-tabular border border-[var(--editorial-border)] bg-[var(--editorial-paper)] text-[var(--editorial-ink)]"
+            className="px-3 min-h-[38px] rounded-full text-xs font-tabular border border-[var(--editorial-border)] bg-[var(--editorial-paper)] text-[var(--editorial-ink)] focus:outline-none focus:border-[var(--editorial-primary)]"
           >
             <option value={0.85}>0.85x</option>
             <option value={1}>1.0x</option>
@@ -410,7 +413,7 @@ export const ArticleHeader: React.FC<ArticleHeaderProps> = ({
               type="button"
               onClick={onStopSpeech}
               aria-label="Detener audio"
-              className="p-2 rounded-full border border-[var(--editorial-border)] text-[var(--editorial-muted)] hover:text-red-600 cursor-pointer"
+              className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-full border border-[var(--editorial-border)] text-[var(--editorial-muted)] hover:text-red-600 cursor-pointer transition-colors"
             >
               <Square className="w-3.5 h-3.5" />
             </button>

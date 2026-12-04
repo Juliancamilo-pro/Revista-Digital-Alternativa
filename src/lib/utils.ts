@@ -720,6 +720,21 @@ export function getEditorialKindLabel(kind?: string): string {
   }
 }
 
+export function normalizeEditorialLabel(value?: string | null): string {
+  return (value || '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ');
+}
+
+export function areEditorialLabelsEqual(a?: string | null, b?: string | null): boolean {
+  const na = normalizeEditorialLabel(a);
+  const nb = normalizeEditorialLabel(b);
+  return Boolean(na && nb && na === nb);
+}
+
 export function getPostTypeLabel(type?: string): string {
   switch (type) {
     case 'gallery':

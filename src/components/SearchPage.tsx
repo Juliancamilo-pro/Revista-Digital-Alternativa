@@ -5,7 +5,13 @@ import { useSite } from '../context/SiteContext';
 import { getEmbedUrl, sanitizeExternalUrl, toDate } from '../lib/utils';
 import { Post, PostType } from '../types/editorial';
 import { ArticleCard } from './ArticleCard';
-import { EditorialButton, EmptyState, FilterChip } from './ui/EditorialPrimitives';
+import {
+  EDITORIAL_CONTAINER_CLASS,
+  EditorialButton,
+  EmptyState,
+  FilterChip,
+  SectionHeader,
+} from './ui/EditorialPrimitives';
 
 interface SearchPageProps {
   initialCategorySlug?: string;
@@ -298,26 +304,20 @@ export const SearchPage: React.FC<SearchPageProps> = ({
     suggestions.posts.length > 0 || suggestions.tags.length > 0 || suggestions.authors.length > 0;
 
   return (
-    <main className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
-      <header className="border-b-2 border-[var(--editorial-ink)]/85 pb-5 space-y-2">
-        <p className="font-display text-xs font-bold uppercase tracking-[0.14em] text-[var(--editorial-primary)]">
-          {activeSeries
+    <main className={`${EDITORIAL_CONTAINER_CLASS} py-8 sm:py-12 space-y-8 animate-fade-up`}>
+      <SectionHeader
+        kicker={
+          activeSeries
             ? 'Dossier especial'
             : activeTag
             ? 'Archivo temático'
             : activeCategory
             ? 'Sección editorial'
-            : 'Explorador de contenidos'}
-        </p>
-        <h1 className="font-display text-3xl sm:text-5xl font-extrabold uppercase tracking-tight text-[var(--editorial-ink)]">
-          {pageTitle}
-        </h1>
-        {(activeCategory?.description || activeSeries?.description) && (
-          <p className="text-base text-[var(--editorial-muted)] max-w-3xl leading-relaxed font-editorial">
-            {activeSeries?.description || activeCategory?.description}
-          </p>
-        )}
-      </header>
+            : 'Explorador de contenidos'
+        }
+        title={pageTitle}
+        subtitle={activeSeries?.description || activeCategory?.description}
+      />
 
       {activeSeries &&
         results.length > 0 &&
@@ -414,7 +414,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
       {/* Search Bar & Filters */}
       <div className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-5 space-y-4 shadow-xs">
         <div className="relative">
-          <div className="flex items-center rounded-xl border border-[var(--editorial-border)] bg-[var(--editorial-paper)] focus-within:border-[var(--editorial-primary)] transition-colors">
+          <div className="flex items-center min-h-[48px] rounded-xl border border-[var(--editorial-border)] bg-[var(--editorial-paper)] focus-within:border-[var(--editorial-primary)] focus-within:ring-2 focus-within:ring-[var(--editorial-primary)]/15 transition-colors">
             <Search className="w-5 h-5 text-[var(--editorial-muted)] ml-3.5 shrink-0" aria-hidden="true" />
             <input
               type="search"
@@ -429,7 +429,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
                 type="button"
                 onClick={() => setQueryText('')}
                 aria-label="Borrar búsqueda"
-                className="p-2 mr-1 rounded-full text-[var(--editorial-muted)] hover:text-[var(--editorial-ink)] cursor-pointer"
+                className="min-w-[40px] min-h-[40px] flex items-center justify-center mr-1 rounded-full text-[var(--editorial-muted)] hover:text-[var(--editorial-ink)] cursor-pointer transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -497,7 +497,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 pt-1 border-t border-[var(--editorial-border)]">
+        <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-[var(--editorial-border)]">
           <span className="inline-flex items-center gap-1.5 text-xs font-display font-bold uppercase tracking-wider text-[var(--editorial-muted)]">
             <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
             Refinar:
@@ -507,7 +507,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
             aria-label="Categoría"
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="px-3.5 py-2 rounded-full bg-[var(--editorial-paper)] border border-[var(--editorial-border)] text-xs font-display font-bold uppercase text-[var(--editorial-ink)] cursor-pointer focus:outline-none focus:border-[var(--editorial-primary)]"
+            className="px-3.5 py-2 min-h-[40px] rounded-full bg-[var(--editorial-paper)] border border-[var(--editorial-border)] text-xs font-display font-bold uppercase text-[var(--editorial-ink)] cursor-pointer focus:outline-none focus:border-[var(--editorial-primary)] focus:ring-2 focus:ring-[var(--editorial-primary)]/15"
           >
             <option value="all">Todas las categorías</option>
             {categories.map((c) => (
@@ -521,7 +521,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
             aria-label="Colaborador o medio"
             value={authorFilter}
             onChange={(e) => setAuthorFilter(e.target.value)}
-            className="px-3.5 py-2 rounded-full bg-[var(--editorial-paper)] border border-[var(--editorial-border)] text-xs font-display font-bold uppercase text-[var(--editorial-ink)] cursor-pointer focus:outline-none focus:border-[var(--editorial-primary)]"
+            className="px-3.5 py-2 min-h-[40px] rounded-full bg-[var(--editorial-paper)] border border-[var(--editorial-border)] text-xs font-display font-bold uppercase text-[var(--editorial-ink)] cursor-pointer focus:outline-none focus:border-[var(--editorial-primary)] focus:ring-2 focus:ring-[var(--editorial-primary)]/15"
           >
             <option value="all">Todos los autores y medios</option>
             <option value="owner">{adminIdentities.owner.name}</option>
@@ -539,7 +539,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
             aria-label="Fecha"
             value={dateFilter}
             onChange={(e) => setDateFilter(e.target.value as 'all' | 'today' | '7d' | '30d' | '365d')}
-            className="px-3.5 py-2 rounded-full bg-[var(--editorial-paper)] border border-[var(--editorial-border)] text-xs font-display font-bold uppercase text-[var(--editorial-ink)] cursor-pointer focus:outline-none focus:border-[var(--editorial-primary)]"
+            className="px-3.5 py-2 min-h-[40px] rounded-full bg-[var(--editorial-paper)] border border-[var(--editorial-border)] text-xs font-display font-bold uppercase text-[var(--editorial-ink)] cursor-pointer focus:outline-none focus:border-[var(--editorial-primary)] focus:ring-2 focus:ring-[var(--editorial-primary)]/15"
           >
             <option value="all">Cualquier fecha</option>
             <option value="today">Hoy</option>
@@ -552,7 +552,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
             aria-label="Archivo por mes y año"
             value={archiveMonth}
             onChange={(e) => setArchiveMonth(e.target.value)}
-            className="px-3.5 py-2 rounded-full bg-[var(--editorial-paper)] border border-[var(--editorial-border)] text-xs font-display font-bold uppercase text-[var(--editorial-ink)] cursor-pointer focus:outline-none focus:border-[var(--editorial-primary)]"
+            className="px-3.5 py-2 min-h-[40px] rounded-full bg-[var(--editorial-paper)] border border-[var(--editorial-border)] text-xs font-display font-bold uppercase text-[var(--editorial-ink)] cursor-pointer focus:outline-none focus:border-[var(--editorial-primary)] focus:ring-2 focus:ring-[var(--editorial-primary)]/15"
           >
             <option value="all">Archivo (todos los meses)</option>
             {archiveMonths.map(([ym, label]) => (
@@ -566,7 +566,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
             aria-label="Ordenar resultados"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as 'relevance' | 'date' | 'views')}
-            className="px-3.5 py-2 rounded-full bg-[var(--editorial-paper)] border border-[var(--editorial-border)] text-xs font-display font-bold uppercase text-[var(--editorial-ink)] cursor-pointer focus:outline-none focus:border-[var(--editorial-primary)]"
+            className="px-3.5 py-2 min-h-[40px] rounded-full bg-[var(--editorial-paper)] border border-[var(--editorial-border)] text-xs font-display font-bold uppercase text-[var(--editorial-ink)] cursor-pointer focus:outline-none focus:border-[var(--editorial-primary)] focus:ring-2 focus:ring-[var(--editorial-primary)]/15"
           >
             <option value="relevance">Por relevancia</option>
             <option value="date">Más recientes</option>
@@ -577,7 +577,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
             <button
               type="button"
               onClick={() => setActiveTag('')}
-              className="px-3.5 py-2 rounded-full border border-[var(--editorial-primary)] text-[var(--editorial-primary)] text-xs font-display font-bold uppercase cursor-pointer"
+              className="px-3.5 py-2 min-h-[40px] rounded-full border border-[var(--editorial-primary)] text-[var(--editorial-primary)] text-xs font-display font-bold uppercase cursor-pointer transition-colors"
             >
               Quitar #{activeTag} ×
             </button>
@@ -617,7 +617,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
         />
       ) : (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
             {results.map((p) => (
               <ArticleCard key={p.id} post={p} />
             ))}

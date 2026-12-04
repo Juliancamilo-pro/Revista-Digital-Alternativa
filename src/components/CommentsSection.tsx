@@ -335,12 +335,12 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ post }) => {
           </div>
 
           {canModerate && (
-            <div className="flex items-center gap-1.5 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
               {c.status !== 'approved' && (
                 <button
                   type="button"
                   onClick={() => handleModStatus(c, 'approved')}
-                  className="px-2.5 py-1 rounded-full border border-emerald-600/50 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-600 hover:text-white cursor-pointer flex items-center gap-1 transition-colors"
+                  className="px-3 min-h-[34px] rounded-full border border-emerald-600/50 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-600 hover:text-white cursor-pointer flex items-center gap-1 transition-colors"
                 >
                   <Check className="w-3 h-3" /> Aprobar
                 </button>
@@ -349,7 +349,7 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ post }) => {
                 <button
                   type="button"
                   onClick={() => handleModStatus(c, 'hidden')}
-                  className="px-2.5 py-1 rounded-full border border-[var(--editorial-border)] hover:bg-[var(--editorial-surface-subtle)] cursor-pointer flex items-center gap-1 transition-colors"
+                  className="px-3 min-h-[34px] rounded-full border border-[var(--editorial-border)] hover:bg-[var(--editorial-surface-subtle)] cursor-pointer flex items-center gap-1 transition-colors"
                 >
                   <EyeOff className="w-3 h-3" /> Ocultar
                 </button>
@@ -357,7 +357,7 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ post }) => {
               <button
                 type="button"
                 onClick={() => handleModStatus(c, 'spam')}
-                className="px-2.5 py-1 rounded-full border border-amber-500/50 text-amber-700 dark:text-amber-400 hover:bg-amber-600 hover:text-white cursor-pointer flex items-center gap-1 transition-colors"
+                className="px-3 min-h-[34px] rounded-full border border-amber-500/50 text-amber-700 dark:text-amber-400 hover:bg-amber-600 hover:text-white cursor-pointer flex items-center gap-1 transition-colors"
               >
                 <ShieldAlert className="w-3 h-3" /> Spam
               </button>
@@ -369,12 +369,12 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ post }) => {
           {c.text}
         </p>
 
-        <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-[var(--editorial-muted)]">
+        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[var(--editorial-muted)]">
           <button
             type="button"
             onClick={() => handleLike(c)}
             aria-label="Me gusta"
-            className={`inline-flex items-center gap-1 cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-1.5 min-h-[34px] cursor-pointer transition-colors ${
               likedIds.includes(c.id)
                 ? 'text-[var(--editorial-primary)] font-bold'
                 : 'hover:text-[var(--editorial-ink)]'
@@ -387,7 +387,7 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ post }) => {
           <button
             type="button"
             onClick={() => handleHelpful(c)}
-            className={`inline-flex items-center gap-1 cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-1.5 min-h-[34px] cursor-pointer transition-colors ${
               helpfulIds.includes(c.id)
                 ? 'text-[var(--editorial-primary)] font-bold'
                 : 'hover:text-[var(--editorial-ink)]'
@@ -405,7 +405,7 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ post }) => {
                 setReplyTo(c);
                 textareaRef.current?.focus();
               }}
-              className="inline-flex items-center gap-1 hover:text-[var(--editorial-ink)] cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 min-h-[34px] hover:text-[var(--editorial-ink)] cursor-pointer transition-colors"
             >
               <Reply className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Responder</span>
@@ -415,7 +415,7 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ post }) => {
           <button
             type="button"
             onClick={() => handleReport(c)}
-            className="inline-flex items-center gap-1 hover:text-red-600 cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1.5 min-h-[34px] hover:text-red-600 cursor-pointer transition-colors"
           >
             <Flag className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Reportar</span>
@@ -425,7 +425,7 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ post }) => {
             <button
               type="button"
               onClick={() => handleDelete(c)}
-              className="inline-flex items-center gap-1 text-red-600 hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[34px] text-red-600 hover:underline cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Eliminar</span>

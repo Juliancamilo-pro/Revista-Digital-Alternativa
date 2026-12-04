@@ -18,7 +18,12 @@ import { useDataSaver } from '../context/DataSaverContext';
 import { useMediaPlayer } from '../context/MediaPlayerContext';
 import { useSite } from '../context/SiteContext';
 import { useTheme } from '../context/ThemeContext';
-import { formatDateEs, getEditorialKindLabel, sanitizeExternalUrl } from '../lib/utils';
+import {
+  areEditorialLabelsEqual,
+  formatDateEs,
+  getEditorialKindLabel,
+  sanitizeExternalUrl,
+} from '../lib/utils';
 import { HomepageSectionConfig, Post, PostType } from '../types/editorial';
 import { ArticleCard } from './ArticleCard';
 import { EditorialImage } from './EditorialImage';
@@ -27,7 +32,13 @@ import { TolimaColombiaMap, matchesPostRegion } from './TolimaColombiaMap';
 import { TricolorHairline } from './TolimaAccents';
 import { ThemeCornerOrnaments, ThemeHeadingIcon } from './themes/ThemeOrnaments';
 import { ThemeSectionDivider } from './themes/ThemeSectionDivider';
-import { EditorialButton, EmptyState, FilterChip, SectionHeader } from './ui/EditorialPrimitives';
+import {
+  EDITORIAL_CONTAINER_CLASS,
+  EditorialButton,
+  EmptyState,
+  FilterChip,
+  SectionHeader,
+} from './ui/EditorialPrimitives';
 import { VerifiedBadge } from './VerifiedBadge';
 
 export const HomePage: React.FC = () => {
@@ -242,17 +253,17 @@ export const HomePage: React.FC = () => {
   // Portada limpia cuando no hay contenido publicado todavía
   if (!loading && publishedPosts.length === 0) {
     return (
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-16 sm:py-24 animate-fade-up">
+      <main className={`${EDITORIAL_CONTAINER_CLASS} py-12 sm:py-20 animate-fade-up`}>
         <section className="relative overflow-hidden rounded-3xl border border-[var(--editorial-border)] bg-gradient-to-br from-[#141414] via-[#1C0B0B] to-[#0D0D0D] text-[#F4F1EA] px-6 py-16 sm:px-14 sm:py-24 shadow-2xl">
           <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-[var(--editorial-primary)]/20 blur-3xl pointer-events-none" />
-          <div className="relative max-w-2xl space-y-6">
+          <div className="relative max-w-2xl mx-auto text-center space-y-6">
             <p className="font-display text-xs font-bold uppercase tracking-widest text-[#FCA5A5]">
               Edición en preparación · Hecho en el Tolima, para Colombia
             </p>
             <h1 className="font-display text-4xl sm:text-6xl lg:text-7xl font-extrabold uppercase tracking-tight leading-[0.98] headline-balance text-white">
               Muy pronto
             </h1>
-            <p className="font-display text-xl sm:text-2xl font-bold uppercase tracking-wide text-[var(--editorial-primary)]">
+            <p className="font-display text-xl sm:text-2xl font-bold uppercase tracking-wide text-[#FCA5A5]">
               {siteConfig.siteName}
             </p>
             {siteConfig.tagline && (
@@ -260,7 +271,7 @@ export const HomePage: React.FC = () => {
                 {siteConfig.tagline}
               </p>
             )}
-            <div className="pt-4 flex flex-wrap items-center gap-3">
+            <div className="pt-4 flex flex-wrap items-center justify-center gap-3">
               <EditorialButton size="lg" onClick={() => navigate('/como-trabajamos')}>
                 <span>Cómo trabajamos</span>
                 <ArrowRight className="w-4 h-4" />
@@ -269,7 +280,7 @@ export const HomePage: React.FC = () => {
                 size="lg"
                 variant="secondary"
                 onClick={() => navigate('/unete')}
-                className="!bg-transparent !text-white !border-white/30 hover:!bg-white hover:!text-[#111111]"
+                className="!bg-transparent !text-white !border-white/35 hover:!bg-white hover:!text-[#111111]"
               >
                 <span>{joinBannerCta}</span>
               </EditorialButton>
@@ -321,7 +332,11 @@ export const HomePage: React.FC = () => {
         const heroKindLabel = getEditorialKindLabel(heroPost.editorialKind);
         const showHeroKind =
           Boolean(heroKindLabel) &&
-          heroKindLabel.trim().toLowerCase() !== (heroPost.categoryName || '').trim().toLowerCase();
+          !areEditorialLabelsEqual(heroKindLabel, heroPost.categoryName);
+        const showHeroSeries =
+          Boolean(heroPost.seriesTitle) &&
+          !areEditorialLabelsEqual(heroPost.seriesTitle, heroPost.categoryName) &&
+          (!showHeroKind || !areEditorialLabelsEqual(heroPost.seriesTitle, heroKindLabel));
 
         return (
           <section key={section.id} className="space-y-6 animate-fade-up">
@@ -352,8 +367,9 @@ export const HomePage: React.FC = () => {
                     sensitive={heroPost.sensitiveContent}
                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
                   />
+                  <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/75 via-black/30 to-transparent pointer-events-none" />
                   {heroPost.coverCredit && (
-                    <span className="absolute bottom-3 right-3 px-2.5 py-1 rounded-md bg-black/75 backdrop-blur-xs text-[11px] text-white font-display tracking-wide">
+                    <span className="absolute bottom-3 right-3 px-2.5 py-1 rounded-md bg-black/80 backdrop-blur-xs text-[11px] text-white font-display tracking-wide">
                       {heroPost.coverCredit}
                     </span>
                   )}
@@ -380,7 +396,7 @@ export const HomePage: React.FC = () => {
                           <span className="text-[var(--editorial-muted)]">{heroKindLabel}</span>
                         </>
                       )}
-                      {heroPost.seriesTitle && (
+                      {showHeroSeries && (
                         <>
                           <span aria-hidden="true" className="text-[var(--editorial-muted)]/60">
                             ·
@@ -410,7 +426,7 @@ export const HomePage: React.FC = () => {
                     )}
                   </div>
 
-                  <div className="pt-4 border-t border-[var(--editorial-border)] flex flex-wrap items-center justify-between gap-3">
+                  <div className="pt-4 border-t border-[var(--editorial-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--editorial-muted)]">
                       <a
                         href={`/colaborador/${heroAuthorTargetId}`}
@@ -433,6 +449,7 @@ export const HomePage: React.FC = () => {
                       variant="ink"
                       size="md"
                       onClick={() => navigate(`/articulo/${heroPost.slug}`)}
+                      className="w-full sm:w-auto"
                     >
                       <span>{section.ctaLabel || 'Leer completo'}</span>
                       <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -443,7 +460,7 @@ export const HomePage: React.FC = () => {
 
               {/* Columna lateral 4/12 */}
               <aside className="lg:col-span-4 flex flex-col justify-between gap-5">
-                <div className="flex-1 rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-5 flex flex-col shadow-xs">
+                <div className="flex-1 rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-5 sm:p-6 flex flex-col shadow-xs">
                   <div className="flex items-center justify-between border-b-2 border-[var(--editorial-primary)] pb-2.5 mb-2">
                     <h2 className="font-display text-sm font-extrabold uppercase tracking-widest text-[var(--editorial-primary)] flex items-center gap-1.5">
                       <ThemeHeadingIcon />
@@ -473,7 +490,7 @@ export const HomePage: React.FC = () => {
                 </div>
 
                 {/* Bloque de vinculación editable */}
-                <div className="rounded-2xl border border-neutral-800 bg-gradient-to-br from-[#141414] via-[#1B1212] to-[#2C0D0D] text-white p-5 sm:p-6 space-y-3 shadow-sm">
+                <div className="rounded-2xl border border-neutral-800 bg-gradient-to-br from-[#141414] via-[#1B1212] to-[#2C0D0D] text-white p-6 space-y-3 shadow-sm">
                   <p className="font-display text-[11px] font-bold uppercase tracking-[0.14em] text-[#FCA5A5]">
                     {joinBannerKicker}
                   </p>
@@ -503,14 +520,14 @@ export const HomePage: React.FC = () => {
           <section
             key={section.id}
             aria-label={section.title || 'Última hora'}
-            className="min-h-10 rounded-xl border border-[var(--editorial-primary)]/40 bg-[#141414] text-white overflow-hidden flex items-center shadow-xs"
+            className="min-h-[46px] rounded-xl border border-[var(--editorial-primary)]/45 bg-[#121212] text-white overflow-hidden flex items-stretch shadow-xs"
           >
-            <span className="self-stretch inline-flex items-center gap-1.5 px-3.5 sm:px-4 bg-[var(--editorial-primary)] text-white font-display text-xs font-extrabold uppercase tracking-widest shrink-0">
+            <span className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 bg-[var(--editorial-primary)] text-white font-display text-xs font-extrabold uppercase tracking-widest shrink-0">
               <Zap className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{section.title || 'Última hora'}</span>
             </span>
             {shouldMarquee ? (
-              <div className="flex-1 overflow-hidden">
+              <div className="flex-1 overflow-hidden flex items-center">
                 <div className="animate-marquee-ticker py-2">
                   {[...breakingPosts, ...breakingPosts].map((post, idx) => (
                     <a
@@ -532,20 +549,26 @@ export const HomePage: React.FC = () => {
                 </div>
               </div>
             ) : (
-              <div className="flex-1 flex flex-wrap items-center gap-x-5 gap-y-1 px-4 py-2 overflow-x-auto">
-                {breakingPosts.map((post) => (
-                  <a
-                    key={post.id}
-                    href={`/articulo/${post.slug}`}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      navigate(`/articulo/${post.slug}`);
-                    }}
-                    className="inline-flex items-center gap-2 text-xs sm:text-sm font-display font-semibold hover:text-[#FCA5A5] transition-colors whitespace-nowrap"
-                  >
-                    <span className="text-[#FCA5A5] uppercase font-bold">{post.categoryName}</span>
-                    <span>{post.title}</span>
-                  </a>
+              <div className="flex-1 flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-2.5 overflow-x-auto">
+                {breakingPosts.map((post, idx) => (
+                  <React.Fragment key={post.id}>
+                    <a
+                      href={`/articulo/${post.slug}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        navigate(`/articulo/${post.slug}`);
+                      }}
+                      className="inline-flex items-center gap-2 text-xs sm:text-sm font-display font-semibold hover:text-[#FCA5A5] transition-colors whitespace-nowrap"
+                    >
+                      <span className="text-[#FCA5A5] uppercase font-bold">{post.categoryName}</span>
+                      <span>{post.title}</span>
+                    </a>
+                    {idx < breakingPosts.length - 1 && (
+                      <span aria-hidden="true" className="text-neutral-600">
+                        ·
+                      </span>
+                    )}
+                  </React.Fragment>
                 ))}
               </div>
             )}
@@ -1098,7 +1121,7 @@ export const HomePage: React.FC = () => {
                   aria-label="Filtrar por categoría"
                   value={feedCatFilter}
                   onChange={(e) => setFeedCatFilter(e.target.value)}
-                  className="px-4 py-2 min-h-[40px] rounded-full border border-[var(--editorial-border)] bg-[var(--editorial-surface)] text-[var(--editorial-ink)] text-xs font-display font-bold uppercase tracking-wider cursor-pointer focus:outline-none focus:border-[var(--editorial-primary)]"
+                  className="px-4 py-2 min-h-[42px] rounded-full border border-[var(--editorial-border)] bg-[var(--editorial-surface)] text-[var(--editorial-ink)] text-xs font-display font-bold uppercase tracking-wider cursor-pointer focus:outline-none focus:border-[var(--editorial-primary)] focus:ring-2 focus:ring-[var(--editorial-primary)]/15"
                 >
                   <option value="all">Todas las categorías</option>
                   {categories.map((cat) => (
@@ -1206,7 +1229,7 @@ export const HomePage: React.FC = () => {
   };
 
   return (
-    <main className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-12 sm:space-y-14">
+    <main className={`${EDITORIAL_CONTAINER_CLASS} py-6 sm:py-10 space-y-12 sm:space-y-14`}>
       {orderedSections.map((sec, idx) => {
         if (sec.type === 'categories_feed') {
           return (
@@ -1235,7 +1258,7 @@ export const HomePage: React.FC = () => {
                         Territorio, cultura, memoria sonora, opinión pública y formatos multimedia desde el corazón andino del país.
                       </p>
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <EditorialButton variant="primary" size="md" onClick={() => navigate('/tolima')}>
                         <span>Especial Tolima</span>
                         <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1314,7 +1337,7 @@ export const HomePage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => markPostsAsSeen(publishedPosts.map((p) => p.id))}
-                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-[var(--editorial-border)] hover:border-[var(--editorial-primary)] text-[11px] font-display font-bold uppercase tracking-wider text-[var(--editorial-ink)] cursor-pointer transition-colors"
+                        className="inline-flex items-center gap-1.5 px-3.5 min-h-[36px] rounded-full border border-[var(--editorial-border)] hover:border-[var(--editorial-primary)] text-[11px] font-display font-bold uppercase tracking-wider text-[var(--editorial-ink)] cursor-pointer transition-colors"
                       >
                         <CheckCheck className="w-3.5 h-3.5 text-[var(--editorial-primary)]" aria-hidden="true" />
                         <span>Marcar al día</span>
@@ -1323,9 +1346,9 @@ export const HomePage: React.FC = () => {
                         type="button"
                         aria-label="Ocultar resumen de novedades"
                         onClick={() => setCatchupDismissed(true)}
-                        className="p-1.5 rounded-full text-[var(--editorial-muted)] hover:text-[var(--editorial-ink)] cursor-pointer"
+                        className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full text-[var(--editorial-muted)] hover:text-[var(--editorial-ink)] cursor-pointer transition-colors"
                       >
-                        <X className="w-3.5 h-3.5" aria-hidden="true" />
+                        <X className="w-4 h-4" aria-hidden="true" />
                       </button>
                     </div>
                   </div>

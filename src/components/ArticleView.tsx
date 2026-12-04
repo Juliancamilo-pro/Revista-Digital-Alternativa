@@ -57,6 +57,7 @@ import { AuthorDossierCard } from './AuthorDossierCard';
 import { EditorialArticleSkeleton } from './EditorialSkeletons';
 import { GalleryLightbox, LightboxSlide } from './media/GalleryLightbox';
 import {
+  EDITORIAL_CONTAINER_CLASS,
   EditorialButton,
   EditorialNotice,
   EmptyState,
@@ -456,14 +457,16 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
 
   if (!post) {
     return (
-      <main className="max-w-3xl mx-auto px-4 py-16 sm:py-24">
-        <EmptyState
-          icon={<FileText className="w-6 h-6" />}
-          kicker="Archivo editorial"
-          title="Publicación no encontrada"
-          description="El artículo que buscas no existe o fue retirado de la edición pública."
-          action={<EditorialButton onClick={() => navigate('/')}>Volver a la portada</EditorialButton>}
-        />
+      <main className={`${EDITORIAL_CONTAINER_CLASS} py-14 sm:py-24`}>
+        <div className="max-w-xl mx-auto">
+          <EmptyState
+            icon={<FileText className="w-6 h-6" />}
+            kicker="Archivo editorial"
+            title="Publicación no encontrada"
+            description="El artículo que buscas no existe o fue retirado de la edición pública."
+            action={<EditorialButton onClick={() => navigate('/')}>Volver a la portada</EditorialButton>}
+          />
+        </div>
       </main>
     );
   }
@@ -668,22 +671,24 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
 
       {/* Barra de salida de modo lectura */}
       {readingMode && (
-        <div className="sticky top-0 z-40 border-b border-[var(--editorial-border)] bg-[var(--editorial-paper)]/95 backdrop-blur-md px-4 py-2.5 flex items-center justify-between max-w-4xl mx-auto">
-          <span className="font-display text-xs uppercase tracking-widest text-[var(--editorial-muted)] font-tabular">
-            Modo lectura sin distracciones · {scrollProgress}%
-          </span>
-          <EditorialButton variant="secondary" size="sm" onClick={() => setReadingMode(false)}>
-            Salir del modo lectura
-          </EditorialButton>
+        <div className="sticky top-0 z-40 border-b border-[var(--editorial-border)] bg-[var(--editorial-paper)]/95 backdrop-blur-md">
+          <div className={`${EDITORIAL_CONTAINER_CLASS} py-2.5 flex items-center justify-between`}>
+            <span className="font-display text-xs uppercase tracking-widest text-[var(--editorial-muted)] font-tabular">
+              Modo lectura sin distracciones · {scrollProgress}%
+            </span>
+            <EditorialButton variant="secondary" size="sm" onClick={() => setReadingMode(false)}>
+              Salir del modo lectura
+            </EditorialButton>
+          </div>
         </div>
       )}
 
-      <div className="max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 pt-7 pb-16">
+      <div className={`${EDITORIAL_CONTAINER_CLASS} pt-7 pb-16`}>
         {!readingMode && (
           <button
             type="button"
             onClick={() => navigate('/')}
-            className="inline-flex items-center gap-1.5 text-xs font-display font-bold uppercase tracking-wider text-[var(--editorial-muted)] hover:text-[var(--editorial-primary)] mb-6 cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1.5 min-h-[36px] text-xs font-display font-bold uppercase tracking-wider text-[var(--editorial-muted)] hover:text-[var(--editorial-primary)] mb-6 cursor-pointer transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Volver a portada</span>
@@ -822,7 +827,7 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
             </aside>
           )}
 
-          <div className={readingMode ? 'max-w-[68ch] mx-auto' : 'lg:col-span-8 lg:col-start-3 max-w-[68ch] mx-auto w-full'}>
+          <div className={readingMode ? 'max-w-[65ch] mx-auto w-full' : 'lg:col-span-8 lg:col-start-3 max-w-[65ch] mx-auto w-full'}>
             {/* Puntos clave */}
             {post.keyPoints && post.keyPoints.length > 0 && (
               <aside className="mb-8 rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-5 space-y-2.5">
@@ -1042,7 +1047,7 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
         {relatedPosts.length > 0 && (
           <section className="mt-14 pt-10 border-t-2 border-[var(--editorial-ink)]/80 space-y-6">
             <SectionHeader kicker="Sigue leyendo" title="Artículos relacionados" />
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
               {relatedPosts.map((rp) => (
                 <ArticleCard key={rp.id} post={rp} />
               ))}

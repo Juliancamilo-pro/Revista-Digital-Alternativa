@@ -17,6 +17,7 @@ import { AdminPublicIdentity, CollaboratorPublic } from '../types/editorial';
 import { extractPublicAuthorDossier } from './AuthorDossierCard';
 import { EditorialImage } from './EditorialImage';
 import {
+  EDITORIAL_CONTAINER_CLASS,
   EditorialButton,
   EmptyState,
   FilterChip,
@@ -133,7 +134,7 @@ export const CollaboratorsPage: React.FC = () => {
     return (
       <article
         key={c.uid}
-        className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-6 flex flex-col justify-between shadow-xs hover:shadow-lg hover:border-[var(--editorial-primary)]/45 transition-all"
+        className="h-full rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-6 flex flex-col justify-between shadow-xs hover:shadow-lg hover:border-[var(--editorial-primary)]/45 transition-all"
       >
         <div className="space-y-4">
           <div className="flex items-start gap-4">
@@ -211,24 +212,24 @@ export const CollaboratorsPage: React.FC = () => {
 
         <div className="mt-5 pt-4 border-t border-[var(--editorial-border)] space-y-3">
           {(web || hasSocials || d.publicEmail) && (
-            <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--editorial-muted)]">
+            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-xs text-[var(--editorial-muted)]">
               {web && (
                 <a
                   href={web}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-[var(--editorial-border)] hover:text-[var(--editorial-primary)]"
+                  className="inline-flex items-center gap-1 font-medium hover:text-[var(--editorial-primary)] transition-colors"
                 >
-                  <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                  <span>Sitio</span>
+                  <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Sitio web</span>
                 </a>
               )}
               {d.publicEmail && (
                 <a
                   href={`mailto:${d.publicEmail}`}
-                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-[var(--editorial-border)] hover:text-[var(--editorial-primary)]"
+                  className="inline-flex items-center gap-1 font-medium hover:text-[var(--editorial-primary)] transition-colors"
                 >
-                  <Mail className="w-3 h-3" aria-hidden="true" />
+                  <Mail className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Contacto</span>
                 </a>
               )}
@@ -268,7 +269,7 @@ export const CollaboratorsPage: React.FC = () => {
   };
 
   return (
-    <main className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10 animate-fade-up">
+    <main className={`${EDITORIAL_CONTAINER_CLASS} py-10 sm:py-12 space-y-10 animate-fade-up`}>
       <SectionHeader
         kicker="Red editorial independiente"
         title="Conozcan a nuestros colaboradores"
@@ -337,7 +338,7 @@ export const CollaboratorsPage: React.FC = () => {
             <Shield className="w-3.5 h-3.5 text-[var(--editorial-primary)]" aria-hidden="true" />
             <span>Dirección y medio fundador</span>
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
             {filteredAdmins.map((idCard) => {
               const postTotal = countPostsForIdentity(idCard.id);
               const d = extractPublicAuthorDossier(idCard, { isAdminIdentity: true });
@@ -347,7 +348,7 @@ export const CollaboratorsPage: React.FC = () => {
               return (
                 <article
                   key={idCard.id}
-                  className="rounded-2xl border-2 border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-6 flex flex-col justify-between shadow-xs hover:shadow-lg transition-all"
+                  className="h-full rounded-2xl border-2 border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-6 flex flex-col justify-between shadow-xs hover:shadow-lg transition-all"
                 >
                   <div className="space-y-4">
                     <div className="flex items-start gap-4">
@@ -486,7 +487,7 @@ export const CollaboratorsPage: React.FC = () => {
             }
           />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
             {filteredCollabs.map(renderCollaboratorCard)}
           </div>
         )}

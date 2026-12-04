@@ -3,7 +3,7 @@ import { Bookmark, Camera, FileSpreadsheet, FileText, Headphones, Pin, Play } fr
 import { useAuth } from '../context/AuthContext';
 import { useSite } from '../context/SiteContext';
 import { useTheme } from '../context/ThemeContext';
-import { formatDateEs, getEditorialKindLabel } from '../lib/utils';
+import { areEditorialLabelsEqual, formatDateEs, getEditorialKindLabel } from '../lib/utils';
 import { Post } from '../types/editorial';
 import { EditorialImage } from './EditorialImage';
 import { ThemeCardRibbon } from './themes/ThemeOrnaments';
@@ -90,14 +90,17 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
 
   const kindLabel = getEditorialKindLabel(post.editorialKind);
   const showDistinctKind =
-    Boolean(kindLabel) &&
-    kindLabel.trim().toLowerCase() !== (post.categoryName || '').trim().toLowerCase();
+    Boolean(kindLabel) && !areEditorialLabelsEqual(kindLabel, post.categoryName);
+  const showDistinctFormat =
+    Boolean(formatLabel) &&
+    !areEditorialLabelsEqual(formatLabel, post.categoryName) &&
+    (!showDistinctKind || !areEditorialLabelsEqual(formatLabel, kindLabel));
 
   if (variant === 'compact') {
     return (
       <article className="group py-3.5 first:pt-1 last:pb-1 flex items-start gap-3">
         {indexLabel && (
-          <span className="font-display text-2xl font-extrabold text-[var(--editorial-primary)] font-tabular leading-none pt-0.5 shrink-0">
+          <span className="font-display text-2xl font-extrabold text-[var(--editorial-primary)] font-tabular leading-none pt-0.5 shrink-0 w-7">
             {indexLabel}
           </span>
         )}
@@ -112,7 +115,7 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
                 <span className="text-[var(--editorial-muted)]">{kindLabel}</span>
               </>
             )}
-            {formatLabel && (
+            {showDistinctFormat && (
               <>
                 <span aria-hidden="true" className="text-[var(--editorial-muted)]/60">
                   ·
@@ -155,7 +158,7 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
   if (variant === 'horizontal') {
     return (
       <article
-        className={`group rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] overflow-hidden grid grid-cols-12 shadow-xs hover:shadow-lg hover:border-[var(--editorial-primary)]/45 transition-all duration-300 ${
+        className={`group h-full rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] overflow-hidden grid grid-cols-12 shadow-xs hover:shadow-lg hover:border-[var(--editorial-primary)]/45 transition-all duration-300 ${
           showHoverEffects ? 'theme-card-hover-glow' : ''
         }`}
       >
@@ -165,7 +168,7 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
             e.preventDefault();
             handleOpen();
           }}
-          className="col-span-5 aspect-[4/3] bg-neutral-900 overflow-hidden relative block"
+          className="col-span-5 aspect-[4/3] sm:aspect-auto sm:min-h-[140px] bg-neutral-900 overflow-hidden relative block"
         >
           <EditorialImage
             src={post.coverImage}
@@ -179,14 +182,14 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
           />
         </a>
-        <div className="col-span-7 p-4 flex flex-col justify-between gap-2">
+        <div className="col-span-7 p-4 flex flex-col justify-between gap-2.5">
           <div>
-            <p className="text-[10px] font-display font-bold uppercase tracking-[0.12em] text-[var(--editorial-primary)]">
+            <p className="text-[11px] font-display font-bold uppercase tracking-[0.12em] text-[var(--editorial-primary)]">
               {post.galleryItems?.length
                 ? `${post.galleryItems.length} fotografías`
                 : formatLabel || post.categoryName}
             </p>
-            <h3 className="mt-1 font-display text-lg font-bold leading-tight line-clamp-2 text-[var(--editorial-ink)]">
+            <h3 className="mt-1 font-display text-lg font-bold leading-tight headline-balance line-clamp-2 text-[var(--editorial-ink)]">
               <a
                 href={`/articulo/${post.slug}`}
                 onClick={(e) => {
@@ -199,7 +202,7 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
               </a>
             </h3>
           </div>
-          <div className="flex items-center justify-between text-xs text-[var(--editorial-muted)]">
+          <div className="flex items-center justify-between gap-2 text-xs text-[var(--editorial-muted)]">
             <span className="truncate">{post.authorName}</span>
             <span className="font-tabular shrink-0">{post.readTimeMinutes} min</span>
           </div>
@@ -272,7 +275,7 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
             type="button"
             onClick={handleBookmark}
             aria-label={isSaved ? 'Quitar de guardados' : 'Guardar artículo'}
-            className={`p-2 rounded-full cursor-pointer transition-colors ${
+            className={`min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full cursor-pointer transition-colors -mr-1.5 ${
               isSaved
                 ? 'text-[var(--editorial-primary)]'
                 : 'text-[var(--editorial-muted)] hover:text-[var(--editorial-ink)]'
@@ -314,6 +317,7 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
           sensitiveWarning={post.sensitiveWarning}
           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
         />
+        <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/55 to-transparent pointer-events-none" />
         {isVideo && (
           <div className="absolute inset-0 bg-black/25 flex items-center justify-center pointer-events-none">
             <span className="w-12 h-12 rounded-full bg-[var(--editorial-primary)]/95 text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
@@ -322,7 +326,7 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
           </div>
         )}
         {FormatIcon && (
-          <div className="absolute bottom-3 left-3 z-10 rounded-md bg-[#111111]/85 backdrop-blur-xs text-white px-2.5 py-1 flex items-center gap-1.5 text-[11px] font-display font-bold uppercase tracking-wider">
+          <div className="absolute bottom-3 left-3 z-10 rounded-md bg-[#111111]/90 backdrop-blur-xs text-white px-2.5 py-1 flex items-center gap-1.5 text-[11px] font-display font-bold uppercase tracking-wider">
             <FormatIcon className="w-3.5 h-3.5 text-[#FCA5A5]" aria-hidden="true" />
             <span>{formatLabel}</span>
             {post.mediaDurationLabel && (
@@ -333,7 +337,7 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
           </div>
         )}
         {post.pinnedInFeed && (
-          <div className="absolute top-3 left-3 z-10 rounded-md bg-[#111111]/85 backdrop-blur-xs text-amber-300 px-2.5 py-1 flex items-center gap-1 text-[10px] font-display font-bold uppercase tracking-wider">
+          <div className="absolute top-3 left-3 z-10 rounded-md bg-[#111111]/90 backdrop-blur-xs text-amber-300 px-2.5 py-1 flex items-center gap-1 text-[10px] font-display font-bold uppercase tracking-wider">
             <Pin className="w-3 h-3" aria-hidden="true" />
             <span>Fijada</span>
           </div>
@@ -368,7 +372,7 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
               type="button"
               onClick={handleBookmark}
               aria-label={isSaved ? 'Quitar de guardados' : 'Guardar artículo'}
-              className={`p-1.5 rounded-full cursor-pointer shrink-0 transition-colors ${
+              className={`min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full cursor-pointer shrink-0 transition-colors -mr-1.5 ${
                 isSaved
                   ? 'text-[var(--editorial-primary)]'
                   : 'text-[var(--editorial-muted)] hover:text-[var(--editorial-ink)]'
