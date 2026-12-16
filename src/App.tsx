@@ -2,12 +2,16 @@ import React, { Suspense, lazy } from 'react';
 import { RefreshCw, WifiOff, X } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { AuthModal } from './components/AuthModal';
+import { CommandPalette } from './components/CommandPalette';
+import { DailyBriefingModal } from './components/DailyBriefingModal';
 import { EditorialPageSkeleton } from './components/EditorialSkeletons';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { MiniAudioPlayer } from './components/MiniAudioPlayer';
+import { MobileBottomBar } from './components/MobileBottomBar';
 import { OfflineIndicator } from './components/PWAInstallButton';
+import { ScrollToTopButton } from './components/ScrollToTopButton';
 import { ThemeGreetingBanner } from './components/themes/ThemeGreetingBanner';
 import { ThemeParticleCanvas } from './components/themes/ThemeParticleCanvas';
 import { ThemePreviewFloatingBar } from './components/themes/ThemePreviewFloatingBar';
@@ -56,34 +60,86 @@ const ChatFloatingWidget = lazy(() =>
 );
 
 const EditorialNotFoundView: React.FC = () => {
-  const { navigate } = useSite();
+  const { navigate, publishedPosts, categories } = useSite();
+  const recentPosts = publishedPosts.slice(0, 3);
+  const topCategories = categories.filter((c) => !c.parentId).slice(0, 5);
+
   return (
-    <main className="max-w-3xl mx-auto px-4 sm:px-6 py-16 sm:py-24 text-center space-y-5 animate-fade-up">
-      <p className="font-display text-xs font-bold uppercase tracking-[0.18em] text-[var(--editorial-primary)]">
-        Archivo de la edición · Error 404
-      </p>
-      <h1 className="font-display text-4xl sm:text-6xl font-extrabold uppercase tracking-tight headline-balance">
-        Página no encontrada
-      </h1>
-      <p className="font-editorial text-base sm:text-lg text-[var(--editorial-muted)] max-w-xl mx-auto leading-relaxed">
-        La ruta solicitada no corresponde a ninguna sección o entrega publicada en la edición actual de la revista.
-      </p>
-      <div className="pt-3 flex flex-wrap items-center justify-center gap-3">
-        <button
-          type="button"
-          onClick={() => navigate('/')}
-          className="px-6 py-2.5 rounded-full bg-[var(--editorial-primary)] hover:bg-[var(--editorial-accent)] text-white font-display text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors"
-        >
-          Volver a portada
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate('/buscar')}
-          className="px-6 py-2.5 rounded-full border border-[var(--editorial-border)] hover:border-[var(--editorial-primary)] text-[var(--editorial-ink)] font-display text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors"
-        >
-          Ir al buscador
-        </button>
-      </div>
+    <main className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-20 space-y-12 animate-fade-up">
+      <section className="text-center space-y-5 max-w-2xl mx-auto">
+        <p className="font-display text-xs font-bold uppercase tracking-[0.18em] text-[var(--editorial-primary)]">
+          Archivo de la edición · Error 404
+        </p>
+        <h1 className="font-display text-4xl sm:text-6xl font-extrabold uppercase tracking-tight headline-balance">
+          Página no encontrada
+        </h1>
+        <p className="font-editorial text-base sm:text-lg text-[var(--editorial-muted)] leading-relaxed">
+          La ruta solicitada no corresponde a ninguna sección o entrega publicada en la edición actual de la revista.
+        </p>
+        <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className="px-6 py-2.5 rounded-sm bg-[var(--editorial-primary)] hover:bg-[var(--editorial-accent)] text-white font-display text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors"
+          >
+            Volver a portada
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/buscar')}
+            className="px-6 py-2.5 rounded-sm border border-[var(--editorial-border)] hover:border-[var(--editorial-primary)] text-[var(--editorial-ink)] font-display text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors"
+          >
+            Ir al buscador
+          </button>
+        </div>
+        {topCategories.length > 0 && (
+          <div className="pt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs font-display font-bold uppercase tracking-wider text-[var(--editorial-muted)]">
+            {topCategories.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => navigate(`/categoria/${cat.slug}`)}
+                className="hover:text-[var(--editorial-primary)] transition-colors cursor-pointer"
+              >
+                {cat.name}
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {recentPosts.length > 0 && (
+        <section aria-label="Últimas entregas de la edición" className="editorial-double-rule pt-8 space-y-4">
+          <h2 className="font-display text-sm font-extrabold uppercase tracking-widest text-[var(--editorial-primary)] text-center sm:text-left">
+            Últimas entregas publicadas
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {recentPosts.map((post) => (
+              <a
+                key={post.id}
+                href={`/articulo/${post.slug}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigate(`/articulo/${post.slug}`);
+                }}
+                className="rounded-md border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-5 space-y-2 hover:border-[var(--editorial-primary)] hover:-translate-y-0.5 transition-all block"
+              >
+                <p className="font-display text-[11px] font-bold uppercase tracking-wider text-[var(--editorial-primary)]">
+                  {post.categoryName} · {post.readTimeMinutes || 4} min
+                </p>
+                <h3 className="font-display text-lg font-extrabold leading-snug text-[var(--editorial-ink)] line-clamp-2">
+                  {post.title}
+                </h3>
+                {post.subtitle && (
+                  <p className="font-editorial text-xs text-[var(--editorial-muted)] line-clamp-2">
+                    {post.subtitle}
+                  </p>
+                )}
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
     </main>
   );
 };
@@ -145,7 +201,7 @@ const EditorialRouter: React.FC = () => {
   }
 
   return (
-    <div className={`min-h-screen flex flex-col bg-[var(--editorial-paper)] text-[var(--editorial-ink)] transition-colors duration-300 ${currentTrack ? 'pb-20' : ''}`}>
+    <div className={`min-h-screen flex flex-col bg-[var(--editorial-paper)] text-[var(--editorial-ink)] transition-colors duration-300 ${currentTrack ? 'pb-36 md:pb-20' : 'pb-16 md:pb-0'}`}>
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[var(--editorial-primary)] focus:text-white focus:font-display focus:text-xs focus:font-bold focus:uppercase"
@@ -172,7 +228,11 @@ const EditorialRouter: React.FC = () => {
       </div>
       <Footer />
       <MiniAudioPlayer />
+      <MobileBottomBar />
       <AuthModal />
+      <CommandPalette />
+      <DailyBriefingModal />
+      <ScrollToTopButton />
       <OfflineIndicator />
       <ThemePreviewFloatingBar />
       <Suspense fallback={null}>
@@ -183,7 +243,7 @@ const EditorialRouter: React.FC = () => {
         <div
           role="status"
           aria-live="polite"
-          className={`fixed ${currentTrack ? 'bottom-24' : 'bottom-4'} left-4 z-50 max-w-sm rounded-2xl border border-[var(--editorial-primary)]/50 bg-[#141414] text-white px-4 py-3 shadow-2xl space-y-2.5 text-xs`}
+          className={`print-hidden fixed ${currentTrack ? 'bottom-24' : 'bottom-4'} left-4 z-50 max-w-sm rounded-md border border-[var(--editorial-primary)]/50 bg-[#111112] text-white px-4 py-3 shadow-2xl space-y-2.5 text-xs`}
         >
           <p className="font-display font-bold uppercase tracking-wider text-white">
             Hay una nueva edición disponible
@@ -195,7 +255,7 @@ const EditorialRouter: React.FC = () => {
             <button
               type="button"
               onClick={() => applyUpdate()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--editorial-primary)] hover:bg-[var(--editorial-accent)] text-white font-display font-bold uppercase tracking-wider cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-sm bg-[var(--editorial-primary)] hover:bg-[var(--editorial-accent)] text-white font-display font-bold uppercase tracking-wider cursor-pointer transition-colors"
             >
               <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Actualizar</span>
@@ -203,7 +263,7 @@ const EditorialRouter: React.FC = () => {
             <button
               type="button"
               onClick={dismissUpdate}
-              className="px-3 py-1.5 rounded-full border border-neutral-700 text-neutral-300 hover:text-white font-display font-bold uppercase tracking-wider cursor-pointer"
+              className="px-3 py-1.5 rounded-sm border border-neutral-700 text-neutral-300 hover:text-white font-display font-bold uppercase tracking-wider cursor-pointer"
             >
               Después
             </button>
@@ -215,7 +275,7 @@ const EditorialRouter: React.FC = () => {
         <div
           role="status"
           aria-live="polite"
-          className={`fixed ${currentTrack ? 'bottom-20' : 'bottom-4'} right-4 z-50 max-w-sm rounded-2xl border border-amber-500/40 bg-[#141414] text-white px-4 py-3 shadow-xl flex items-start gap-3 text-xs`}
+          className={`print-hidden fixed ${currentTrack ? 'bottom-20' : 'bottom-4'} right-4 z-50 max-w-sm rounded-md border border-amber-500/40 bg-[#111112] text-white px-4 py-3 shadow-xl flex items-start gap-3 text-xs`}
         >
           <WifiOff className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
           <p className="flex-1 leading-relaxed">{autoNotice}</p>

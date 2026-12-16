@@ -12,7 +12,8 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
+import { EDITORIAL_EASE } from './ui/EditorialMotion';
 import { useAuth } from '../context/AuthContext';
 import { useDataSaver } from '../context/DataSaverContext';
 import { useSite } from '../context/SiteContext';
@@ -406,7 +407,16 @@ export const AuthModal: React.FC = () => {
               </>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.form
+                key={mode}
+                initial={isDataSaverActive ? false : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={isDataSaverActive ? undefined : { opacity: 0, y: -4 }}
+                transition={{ duration: 0.16, ease: EDITORIAL_EASE }}
+                onSubmit={handleSubmit}
+                className="space-y-4"
+              >
               {mode === 'register' && (
                 <div>
                   <label
@@ -580,7 +590,8 @@ export const AuthModal: React.FC = () => {
                     : 'Enviar enlace de recuperación'}
                 </span>
               </EditorialButton>
-            </form>
+              </motion.form>
+            </AnimatePresence>
           </div>
 
           {/* Pie del modal para red de colaboradores */}

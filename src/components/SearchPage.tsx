@@ -5,6 +5,7 @@ import { useSite } from '../context/SiteContext';
 import { getEmbedUrl, sanitizeExternalUrl, toDate } from '../lib/utils';
 import { Post, PostType } from '../types/editorial';
 import { ArticleCard } from './ArticleCard';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   EDITORIAL_CONTAINER_CLASS,
   EditorialButton,
@@ -12,6 +13,13 @@ import {
   FilterChip,
   SectionHeader,
 } from './ui/EditorialPrimitives';
+import {
+  EDITORIAL_EASE,
+  EditorialEditionReveal,
+  EditorialStaggerGroup,
+  EditorialStaggerItem,
+  useEditorialMotionDisabled,
+} from './ui/EditorialMotion';
 
 interface SearchPageProps {
   initialCategorySlug?: string;
@@ -85,6 +93,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
     navigate,
   } = useSite();
   const { playTrack } = useMediaPlayer();
+  const motionDisabled = useEditorialMotionDisabled();
 
   const initialQueryFromUrl = useMemo(() => {
     const queryIdx = currentPath.indexOf('?');
@@ -303,6 +312,14 @@ export const SearchPage: React.FC<SearchPageProps> = ({
   const hasSuggestions =
     suggestions.posts.length > 0 || suggestions.tags.length > 0 || suggestions.authors.length > 0;
 
+  const activeFilterCount =
+    (typeFilter !== 'all' ? 1 : 0) +
+    (categoryFilter !== 'all' ? 1 : 0) +
+    (authorFilter !== 'all' ? 1 : 0) +
+    (dateFilter !== 'all' ? 1 : 0) +
+    (archiveMonth !== 'all' ? 1 : 0) +
+    (activeTag ? 1 : 0);
+
   return (
     <main className={`${EDITORIAL_CONTAINER_CLASS} py-8 sm:py-12 space-y-8 animate-fade-up`}>
       <SectionHeader
@@ -436,47 +453,55 @@ export const SearchPage: React.FC<SearchPageProps> = ({
             )}
           </div>
 
-          {hasSuggestions && (
-            <div className="mt-1.5 rounded-xl overflow-hidden border border-[var(--editorial-border)] bg-[var(--editorial-surface)] divide-y divide-[var(--editorial-border)] shadow-lg">
-              {suggestions.posts.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => navigate(`/articulo/${s.slug}`)}
-                  className="w-full text-left px-4 py-2.5 text-sm hover:bg-[var(--editorial-surface-subtle)] flex items-center justify-between gap-3 cursor-pointer"
-                >
-                  <span className="font-display font-bold text-[var(--editorial-ink)]">
-                    {highlightMatchReact(s.title, queryText)}
-                  </span>
-                  <span className="text-xs text-[var(--editorial-muted)] shrink-0">
-                    {highlightMatchReact(s.authorName, queryText)}
-                  </span>
-                </button>
-              ))}
-              {suggestions.tags.map((tag) => (
-                <button
-                  key={`tag_${tag}`}
-                  type="button"
-                  onClick={() => setActiveTag(tag)}
-                  className="w-full text-left px-4 py-2 text-xs hover:bg-[var(--editorial-surface-subtle)] flex items-center gap-2 cursor-pointer text-[var(--editorial-primary)] font-display font-bold uppercase"
-                >
-                  <Tag className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Etiqueta #{highlightMatchReact(tag, queryText)}</span>
-                </button>
-              ))}
-              {suggestions.authors.map((a) => (
-                <button
-                  key={`auth_${a.id}`}
-                  type="button"
-                  onClick={() => setAuthorFilter(a.id)}
-                  className="w-full text-left px-4 py-2 text-xs hover:bg-[var(--editorial-surface-subtle)] flex items-center gap-2 cursor-pointer text-[var(--editorial-ink)] font-display font-bold uppercase"
-                >
-                  <User className="w-3.5 h-3.5 text-[var(--editorial-primary)]" aria-hidden="true" />
-                  <span>Filtrar por autor/a: {highlightMatchReact(a.name, queryText)}</span>
-                </button>
-              ))}
-            </div>
-          )}
+          <AnimatePresence>
+            {hasSuggestions && (
+              <motion.div
+                initial={motionDisabled ? false : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={motionDisabled ? undefined : { opacity: 0, y: 4 }}
+                transition={{ duration: 0.16, ease: EDITORIAL_EASE }}
+                className="mt-1.5 rounded-xl overflow-hidden border border-[var(--editorial-border)] bg-[var(--editorial-surface)] divide-y divide-[var(--editorial-border)] shadow-lg"
+              >
+                {suggestions.posts.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => navigate(`/articulo/${s.slug}`)}
+                    className="w-full text-left px-4 py-2.5 text-sm hover:bg-[var(--editorial-surface-subtle)] flex items-center justify-between gap-3 cursor-pointer"
+                  >
+                    <span className="font-display font-bold text-[var(--editorial-ink)]">
+                      {highlightMatchReact(s.title, queryText)}
+                    </span>
+                    <span className="text-xs text-[var(--editorial-muted)] shrink-0">
+                      {highlightMatchReact(s.authorName, queryText)}
+                    </span>
+                  </button>
+                ))}
+                {suggestions.tags.map((tag) => (
+                  <button
+                    key={`tag_${tag}`}
+                    type="button"
+                    onClick={() => setActiveTag(tag)}
+                    className="w-full text-left px-4 py-2 text-xs hover:bg-[var(--editorial-surface-subtle)] flex items-center gap-2 cursor-pointer text-[var(--editorial-primary)] font-display font-bold uppercase"
+                  >
+                    <Tag className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Etiqueta #{highlightMatchReact(tag, queryText)}</span>
+                  </button>
+                ))}
+                {suggestions.authors.map((a) => (
+                  <button
+                    key={`auth_${a.id}`}
+                    type="button"
+                    onClick={() => setAuthorFilter(a.id)}
+                    className="w-full text-left px-4 py-2 text-xs hover:bg-[var(--editorial-surface-subtle)] flex items-center gap-2 cursor-pointer text-[var(--editorial-ink)] font-display font-bold uppercase"
+                  >
+                    <User className="w-3.5 h-3.5 text-[var(--editorial-primary)]" aria-hidden="true" />
+                    <span>Filtrar por autor/a: {highlightMatchReact(a.name, queryText)}</span>
+                  </button>
+                ))}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -582,6 +607,15 @@ export const SearchPage: React.FC<SearchPageProps> = ({
               Quitar #{activeTag} ×
             </button>
           )}
+          {(activeFilterCount > 0 || queryText.trim()) && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="ml-auto px-3.5 py-2 min-h-[40px] rounded-full text-xs font-display font-bold uppercase tracking-wider text-[var(--editorial-muted)] hover:text-[var(--editorial-primary)] cursor-pointer transition-colors"
+            >
+              Reiniciar filtros ({activeFilterCount})
+            </button>
+          )}
         </div>
       </div>
 
@@ -617,11 +651,13 @@ export const SearchPage: React.FC<SearchPageProps> = ({
         />
       ) : (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
+          <EditorialStaggerGroup className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
             {results.map((p) => (
-              <ArticleCard key={p.id} post={p} />
+              <EditorialStaggerItem key={p.id}>
+                <ArticleCard post={p} />
+              </EditorialStaggerItem>
             ))}
-          </div>
+          </EditorialStaggerGroup>
           {hasMorePublishedPosts && (
             <div className="text-center">
               <EditorialButton variant="secondary" size="lg" onClick={loadMorePublishedPosts}>
@@ -633,7 +669,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
       )}
 
       {tagCloud.length > 0 && (
-        <section className="pt-8 border-t border-[var(--editorial-border)] space-y-3">
+        <EditorialEditionReveal className="pt-8 border-t border-[var(--editorial-border)] space-y-3">
           <h2 className="font-display text-lg font-extrabold uppercase tracking-wider flex items-center gap-2 text-[var(--editorial-ink)]">
             <Tag className="w-4 h-4 text-[var(--editorial-primary)]" aria-hidden="true" />
             <span>Nube de etiquetas</span>
@@ -656,7 +692,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
               </button>
             ))}
           </div>
-        </section>
+        </EditorialEditionReveal>
       )}
     </main>
   );

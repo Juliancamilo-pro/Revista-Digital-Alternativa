@@ -15,10 +15,16 @@ import {
   Square,
   Volume2,
 } from 'lucide-react';
-import { FontSizeScale } from '../../context/SiteContext';
+import { FontSizeScale, PaperTheme, useSite } from '../../context/SiteContext';
 import { areEditorialLabelsEqual, formatDateEs, getEditorialKindLabel } from '../../lib/utils';
 import { FactCheckStatus, Post } from '../../types/editorial';
+import { AnimatePresence, motion } from 'motion/react';
 import { EditorialImage } from '../EditorialImage';
+import {
+  EDITORIAL_EASE,
+  EditorialAudioVisualizer,
+  useEditorialMotionDisabled,
+} from '../ui/EditorialMotion';
 import { EditorialButton } from '../ui/EditorialPrimitives';
 import { VerifiedBadge } from '../VerifiedBadge';
 
@@ -73,6 +79,8 @@ export const ArticleHeader: React.FC<ArticleHeaderProps> = ({
   onOpenInfographic,
 }) => {
   const [summaryOpen, setSummaryOpen] = useState(true);
+  const { paperTheme, setPaperTheme } = useSite();
+  const motionDisabled = useEditorialMotionDisabled();
 
   const coverLayout = post.coverLayout || 'full';
   const headerStyle = post.headerStyle || 'classic';
@@ -89,7 +97,7 @@ export const ArticleHeader: React.FC<ArticleHeaderProps> = ({
     <>
       {/* Encabezado y variantes de portada */}
       {coverLayout === 'overlay' && post.coverImage && post.type !== 'video' ? (
-        <header className="relative max-w-4xl mx-auto rounded-3xl overflow-hidden bg-[#111111] text-white min-h-[420px] flex items-end p-6 sm:p-10 shadow-xl">
+        <header className="relative max-w-4xl mx-auto rounded-md overflow-hidden bg-[#111111] text-white min-h-[420px] flex items-end p-6 sm:p-10 shadow-xl border border-[var(--editorial-border-strong)]">
           <EditorialImage
             src={post.coverImage}
             alt={post.coverAlt || post.title}
@@ -141,7 +149,7 @@ export const ArticleHeader: React.FC<ArticleHeaderProps> = ({
         <header
           className={
             headerStyle === 'editorial'
-              ? 'max-w-4xl mx-auto rounded-3xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-6 sm:p-9 shadow-xs'
+              ? 'max-w-4xl mx-auto rounded-md editorial-double-rule border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-6 sm:p-9'
               : headerStyle === 'minimal'
               ? 'text-center max-w-3xl mx-auto'
               : 'max-w-4xl mx-auto'
@@ -236,7 +244,7 @@ export const ArticleHeader: React.FC<ArticleHeaderProps> = ({
 
             {coverLayout === 'compact' && post.coverImage && post.type !== 'video' && (
               <figure className="md:col-span-5">
-                <div className="aspect-[4/3] rounded-2xl overflow-hidden bg-neutral-900 shadow-md border border-[var(--editorial-border)]">
+                <div className="aspect-[4/3] rounded-md overflow-hidden bg-neutral-900 border border-[var(--editorial-border)]">
                   <EditorialImage
                     src={post.coverImage}
                     alt={post.coverAlt || post.title}
@@ -261,7 +269,7 @@ export const ArticleHeader: React.FC<ArticleHeaderProps> = ({
 
       {/* Resumen en 30 segundos */}
       {post.summary30s && post.summary30s.trim() && (
-        <div className="max-w-4xl mx-auto mt-6 rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] px-5 py-4">
+        <div className="max-w-4xl mx-auto mt-6 rounded-md editorial-double-rule-crimson border border-[var(--editorial-border)] bg-[var(--editorial-surface)] px-5 py-4 editorial-broadsheet-grain">
           <button
             type="button"
             onClick={() => setSummaryOpen((v) => !v)}
@@ -276,11 +284,19 @@ export const ArticleHeader: React.FC<ArticleHeaderProps> = ({
               <ChevronDown className="w-4 h-4 text-[var(--editorial-muted)] shrink-0" />
             )}
           </button>
-          {summaryOpen && (
-            <p className="mt-2.5 text-sm sm:text-base font-editorial leading-relaxed text-[var(--editorial-ink)]/90">
-              {post.summary30s}
-            </p>
-          )}
+          <AnimatePresence initial={false}>
+            {summaryOpen && (
+              <motion.p
+                initial={motionDisabled ? false : { opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={motionDisabled ? undefined : { opacity: 0, height: 0 }}
+                transition={{ duration: 0.18, ease: EDITORIAL_EASE }}
+                className="mt-2.5 text-sm sm:text-base font-editorial leading-relaxed text-[var(--editorial-ink)]/90 overflow-hidden"
+              >
+                {post.summary30s}
+              </motion.p>
+            )}
+          </AnimatePresence>
         </div>
       )}
 
@@ -337,15 +353,42 @@ export const ArticleHeader: React.FC<ArticleHeaderProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center rounded-full overflow-hidden border border-[var(--editorial-border)] bg-[var(--editorial-surface)]">
+        <div className="print-hidden flex flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label="Superficie de papel"
+            className="inline-flex items-center rounded-sm overflow-hidden border border-[var(--editorial-border)] bg-[var(--editorial-surface)]"
+          >
+            {(
+              [
+                { id: 'paper', label: 'Papel' },
+                { id: 'sepia', label: 'Sepia' },
+                { id: 'dark', label: 'Noche' },
+              ] as Array<{ id: PaperTheme; label: string }>
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setPaperTheme(opt.id)}
+                className={`px-2.5 min-h-[36px] text-[11px] font-display font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+                  paperTheme === opt.id
+                    ? 'bg-[var(--editorial-primary)] text-white'
+                    : 'text-[var(--editorial-muted)] hover:text-[var(--editorial-ink)]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="inline-flex items-center rounded-sm overflow-hidden border border-[var(--editorial-border)] bg-[var(--editorial-surface)]">
             {(['sm', 'md', 'lg', 'xl'] as FontSizeScale[]).map((s, idx) => (
               <button
                 key={s}
                 type="button"
                 onClick={() => setFontSize(s)}
                 aria-label={`Tamaño de letra ${s}`}
-                className={`px-3 min-h-[38px] text-xs font-display font-bold cursor-pointer transition-colors ${
+                className={`px-2.5 min-h-[36px] text-xs font-display font-bold cursor-pointer transition-colors ${
                   fontSize === s
                     ? 'bg-[var(--editorial-ink)] text-[var(--editorial-paper)]'
                     : 'text-[var(--editorial-muted)] hover:text-[var(--editorial-ink)]'
@@ -359,20 +402,20 @@ export const ArticleHeader: React.FC<ArticleHeaderProps> = ({
           <button
             type="button"
             onClick={() => setReadingMode(!readingMode)}
-            className={`inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-full border text-xs font-display font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-sm border text-xs font-display font-bold uppercase tracking-wider cursor-pointer transition-colors ${
               readingMode
                 ? 'bg-[var(--editorial-ink)] text-[var(--editorial-paper)] border-[var(--editorial-ink)]'
                 : 'border-[var(--editorial-border)] bg-[var(--editorial-surface)] hover:border-[var(--editorial-primary)]'
             }`}
           >
             <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Modo lectura</span>
+            <span>Enfoque</span>
           </button>
 
           <button
             type="button"
             onClick={onBookmarkClick}
-            className={`inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-full border text-xs font-display font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-sm border text-xs font-display font-bold uppercase tracking-wider cursor-pointer transition-colors ${
               isSaved
                 ? 'border-[var(--editorial-primary)] text-[var(--editorial-primary)] bg-[var(--editorial-primary)]/10'
                 : 'border-[var(--editorial-border)] bg-[var(--editorial-surface)] hover:border-[var(--editorial-primary)]'
@@ -385,9 +428,13 @@ export const ArticleHeader: React.FC<ArticleHeaderProps> = ({
       </div>
 
       {/* Barra de lectura en voz alta */}
-      <div className="max-w-4xl mx-auto mt-4 rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="print-hidden max-w-4xl mx-auto mt-4 rounded-md border border-[var(--editorial-border)] bg-[var(--editorial-surface)] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Volume2 className="w-4 h-4 text-[var(--editorial-primary)] shrink-0" aria-hidden="true" />
+          {speechStatus === 'playing' ? (
+            <EditorialAudioVisualizer playing bars={4} className="h-4 text-[var(--editorial-primary)]" />
+          ) : (
+            <Volume2 className="w-4 h-4 text-[var(--editorial-primary)] shrink-0" aria-hidden="true" />
+          )}
           <span className="font-display text-xs font-bold uppercase tracking-wider text-[var(--editorial-ink)]">
             Versión en audio (lectura en voz alta)
           </span>
@@ -397,7 +444,7 @@ export const ArticleHeader: React.FC<ArticleHeaderProps> = ({
             aria-label="Velocidad de lectura en voz alta"
             value={speechRate}
             onChange={(e) => setSpeechRate(Number(e.target.value))}
-            className="px-3 min-h-[38px] rounded-full text-xs font-tabular border border-[var(--editorial-border)] bg-[var(--editorial-paper)] text-[var(--editorial-ink)] focus:outline-none focus:border-[var(--editorial-primary)]"
+            className="px-2.5 min-h-[36px] rounded-sm text-xs font-tabular border border-[var(--editorial-border)] bg-[var(--editorial-paper)] text-[var(--editorial-ink)] focus:outline-none focus:border-[var(--editorial-primary)]"
           >
             <option value={0.85}>0.85x</option>
             <option value={1}>1.0x</option>
@@ -413,7 +460,7 @@ export const ArticleHeader: React.FC<ArticleHeaderProps> = ({
               type="button"
               onClick={onStopSpeech}
               aria-label="Detener audio"
-              className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-full border border-[var(--editorial-border)] text-[var(--editorial-muted)] hover:text-red-600 cursor-pointer transition-colors"
+              className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-sm border border-[var(--editorial-border)] text-[var(--editorial-muted)] hover:text-red-600 cursor-pointer transition-colors"
             >
               <Square className="w-3.5 h-3.5" />
             </button>
@@ -425,7 +472,7 @@ export const ArticleHeader: React.FC<ArticleHeaderProps> = ({
       {coverLayout === 'full' && post.coverImage && post.type !== 'video' && (
         <figure className="max-w-4xl mx-auto mt-8">
           <div
-            className={`relative rounded-2xl overflow-hidden bg-neutral-900 shadow-lg border border-[var(--editorial-border)] ${
+            className={`relative rounded-md overflow-hidden bg-neutral-900 border border-[var(--editorial-border)] ${
               post.type === 'infographic' ? 'cursor-zoom-in' : 'aspect-[16/9]'
             }`}
             onClick={() => {
@@ -449,7 +496,7 @@ export const ArticleHeader: React.FC<ArticleHeaderProps> = ({
                   e.stopPropagation();
                   onOpenInfographic();
                 }}
-                className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-black/80 text-white font-display text-xs font-bold uppercase tracking-wider shadow cursor-pointer hover:bg-black"
+                className="print-hidden absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-sm bg-black/82 text-white font-display text-xs font-bold uppercase tracking-wider shadow cursor-pointer hover:bg-black"
               >
                 <Maximize2 className="w-3.5 h-3.5" />
                 <span>Ampliar infografía</span>

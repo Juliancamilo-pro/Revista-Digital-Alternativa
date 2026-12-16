@@ -6,6 +6,7 @@ import {
   Calendar,
   Clock,
   Copy,
+  ExternalLink,
   FileText,
   FolderTree,
   History,
@@ -17,11 +18,14 @@ import {
   Palette,
   Plus,
   RefreshCw,
+  Search,
   Settings,
   Type,
   UserCheck,
   Users,
+  X,
 } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
 import { useSite } from '../context/SiteContext';
 import { logAdminActivity } from '../lib/activityLog';
@@ -60,6 +64,11 @@ import { StatsTab } from './admin/StatsTab';
 import { TaxonomyTab } from './admin/TaxonomyTab';
 import { TextsAndModulesEditor } from './admin/TextsAndModulesEditor';
 import { ThemesTab } from './admin/ThemesTab';
+import {
+  EDITORIAL_EASE,
+  EditorialTabTransition,
+  useEditorialMotionDisabled,
+} from './ui/EditorialMotion';
 import {
   EDITORIAL_CONTAINER_CLASS,
   EditorialButton,
@@ -112,9 +121,14 @@ export const AdminPanel: React.FC = () => {
     adminIdentities,
     navigate,
     setAuthModalOpen,
+    setCommandPaletteOpen,
   } = useSite();
 
+  const motionDisabled = useEditorialMotionDisabled();
   const [tab, setTab] = useState<AdminTab>('posts');
+  const [postsPresetFilter, setPostsPresetFilter] = useState<'all' | 'published' | 'in_review'>('all');
+  const [commentsPresetFilter, setCommentsPresetFilter] = useState<'all' | 'pending'>('all');
+  const [sidebarSearch, setSidebarSearch] = useState('');
   const [editingPost, setEditingPost] = useState<Post | null | undefined>(undefined);
   const [dmTargetRoomId, setDmTargetRoomId] = useState<string | undefined>(undefined);
   const [feedback, setFeedback] = useState('');
@@ -349,6 +363,28 @@ export const AdminPanel: React.FC = () => {
     ]
   );
 
+  const activeTabLabel = useMemo(() => {
+    for (const g of navGroups) {
+      const found = g.items.find((i) => i.id === tab);
+      if (found) return found.label;
+    }
+    return 'Publicaciones';
+  }, [navGroups, tab]);
+
+  const filteredNavGroups = useMemo(() => {
+    const q = sidebarSearch.trim().toLowerCase();
+    if (!q) return navGroups;
+    return navGroups
+      .map((g) => ({
+        ...g,
+        items: g.items.filter(
+          (item) =>
+            item.label.toLowerCase().includes(q) || g.title.toLowerCase().includes(q)
+        ),
+      }))
+      .filter((g) => g.items.length > 0);
+  }, [navGroups, sidebarSearch]);
+
   if (!firebaseUser || !isAdmin) {
     const diagnosticPayload = JSON.stringify(
       {
@@ -575,50 +611,102 @@ export const AdminPanel: React.FC = () => {
   }
 
   return (
-    <main className={`${EDITORIAL_CONTAINER_CLASS} py-7 sm:py-9 space-y-6`}>
-      <div className="border-b border-[var(--editorial-border)] pb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="space-y-1">
-          <p className="font-display text-xs font-bold uppercase tracking-[0.16em] text-[var(--editorial-primary)]">
-            Dirección y administración total
-          </p>
-          <h1 className="font-display text-3xl sm:text-4xl font-extrabold uppercase tracking-tight flex items-center gap-2">
-            <span>{siteConfig.siteName}</span>
-            <VerifiedBadge size="md" />
-          </h1>
+    <main className={`${EDITORIAL_CONTAINER_CLASS} py-6 sm:py-8 space-y-6`}>
+      {/* Cabecera de estudio editorial */}
+      <section className="relative overflow-hidden rounded-md editorial-double-rule border border-[var(--editorial-border-strong)] bg-[var(--editorial-surface)] p-5 sm:p-7">
+        <div className="tricolor-hairline absolute top-0 left-0 right-0" aria-hidden="true" />
+        <div className="tolima-weave-bg absolute inset-0 opacity-20 pointer-events-none" aria-hidden="true" />
+        <div className="relative flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-2 font-display text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--editorial-primary)]">
+              <span>Sala de dirección</span>
+              <span aria-hidden="true" className="text-[var(--editorial-muted)]">/</span>
+              <span className="text-[var(--editorial-ink)]">{activeTabLabel}</span>
+            </div>
+            <h1 className="font-display text-3xl sm:text-4xl font-extrabold uppercase tracking-tight flex flex-wrap items-center gap-2 text-[var(--editorial-ink)]">
+              <span>{siteConfig.siteName}</span>
+              <VerifiedBadge size="md" />
+            </h1>
+            <p className="text-xs sm:text-sm text-[var(--editorial-muted)] max-w-2xl">
+              Control integral de edición, moderación comunitaria, identidad visual y archivo del medio.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {reviewQueueCount > 0 && (
+              <EditorialButton
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setPostsPresetFilter('in_review');
+                  setTab('posts');
+                }}
+              >
+                <Clock className="w-3.5 h-3.5 text-[var(--editorial-primary)]" aria-hidden="true" />
+                <span>Cola de revisión ({reviewQueueCount})</span>
+              </EditorialButton>
+            )}
+            <EditorialButton
+              variant="secondary"
+              size="sm"
+              onClick={() => setCommandPaletteOpen(true)}
+            >
+              <Search className="w-3.5 h-3.5 text-[var(--editorial-primary)]" aria-hidden="true" />
+              <span>Explorar ⌘K</span>
+            </EditorialButton>
+            <EditorialButton variant="secondary" size="sm" onClick={() => navigate('/')}>
+              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Ver portada pública</span>
+            </EditorialButton>
+            <EditorialButton onClick={() => setEditingPost(null)}>
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              <span>Nueva publicación</span>
+            </EditorialButton>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <EditorialButton onClick={() => setEditingPost(null)}>
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            <span>Nueva publicación</span>
-          </EditorialButton>
-        </div>
-      </div>
+      </section>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <EditorialStatCard
           label="Notas publicadas"
           value={publishedPostsCount}
-          hint={`${allPostsForAdmin.length} en total`}
+          hint={`${allPostsForAdmin.length} en total · clic para filtrar`}
           icon={<FileText className="w-4 h-4" aria-hidden="true" />}
           accent
+          active={tab === 'posts' && postsPresetFilter === 'published'}
+          onClick={() => {
+            setPostsPresetFilter('published');
+            setTab('posts');
+          }}
         />
         <EditorialStatCard
           label="Cola de revisión"
           value={reviewQueueCount}
-          hint="Por aprobar"
+          hint="Por aprobar · clic para revisar"
           icon={<Clock className="w-4 h-4" aria-hidden="true" />}
+          active={tab === 'posts' && postsPresetFilter === 'in_review'}
+          onClick={() => {
+            setPostsPresetFilter('in_review');
+            setTab('posts');
+          }}
         />
         <EditorialStatCard
           label="Comentarios pend."
           value={pendingCommentsCount}
           hint={`${allComments.length} en moderación`}
           icon={<MessageSquare className="w-4 h-4" aria-hidden="true" />}
+          active={tab === 'comments' && commentsPresetFilter === 'pending'}
+          onClick={() => {
+            setCommentsPresetFilter('pending');
+            setTab('comments');
+          }}
         />
         <EditorialStatCard
-          label="Denuncias / Solicitudes"
-          value={pendingTicketsCount}
-          hint={`${subscribers.length} suscriptores`}
+          label="Denuncias / Pistas"
+          value={inboxAlertCount}
+          hint={`${subscribers.length} suscriptores al boletín`}
           icon={<AlertTriangle className="w-4 h-4" aria-hidden="true" />}
+          active={tab === 'inbox'}
+          onClick={() => setTab('inbox')}
         />
       </div>
 
@@ -653,60 +741,111 @@ export const AdminPanel: React.FC = () => {
       <div className="flex flex-col lg:flex-row items-start gap-6 xl:gap-8">
         <aside
           aria-label="Navegación administrativa"
-          className="hidden lg:block w-64 shrink-0 sticky top-24 rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-4 space-y-5"
+          className="hidden lg:block w-68 shrink-0 sticky top-24 rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-4 space-y-4 shadow-xs"
         >
-          {navGroups.map((group) => (
-            <div key={group.title} className="space-y-1.5">
-              <p className="px-2.5 font-display text-[10px] font-extrabold uppercase tracking-[0.16em] text-[var(--editorial-muted)]">
-                {group.title}
-              </p>
-              <nav className="space-y-1">
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  const active = tab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setTab(item.id)}
-                      className={`w-full flex items-center justify-between gap-2 px-3 min-h-[40px] rounded-xl text-left text-xs font-display font-bold uppercase tracking-wide transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--editorial-primary)] ${
-                        active
-                          ? 'bg-[var(--editorial-primary)] text-white shadow-xs'
-                          : 'text-[var(--editorial-ink)] hover:bg-[var(--editorial-surface-subtle)]'
-                      }`}
-                    >
-                      <span className="inline-flex items-center gap-2.5 min-w-0">
-                        <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span className="truncate">{item.label}</span>
-                      </span>
-                      {item.badge !== undefined && (
-                        <span
-                          className={`font-tabular text-[10px] px-2 py-0.5 rounded-full shrink-0 ${
-                            active
-                              ? 'bg-white/20 text-white'
-                              : item.alert
-                              ? 'bg-[var(--editorial-primary)]/15 text-[var(--editorial-primary)]'
-                              : 'bg-[var(--editorial-surface-subtle)] text-[var(--editorial-muted)]'
-                          }`}
-                        >
-                          {item.badge}
+          <div className="relative">
+            <Search
+              className="w-3.5 h-3.5 text-[var(--editorial-muted)] absolute left-3 top-1/2 -translate-y-1/2"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={sidebarSearch}
+              onChange={(e) => setSidebarSearch(e.target.value)}
+              placeholder="Filtrar sección..."
+              aria-label="Filtrar herramientas de administración"
+              className="w-full pl-8 pr-7 py-2 rounded-xl bg-[var(--editorial-paper)] border border-[var(--editorial-border)] text-xs text-[var(--editorial-ink)] placeholder:text-[var(--editorial-muted)]/75 focus:outline-none focus:border-[var(--editorial-primary)] transition-colors"
+            />
+            {sidebarSearch && (
+              <button
+                type="button"
+                aria-label="Limpiar filtro"
+                onClick={() => setSidebarSearch('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--editorial-muted)] hover:text-[var(--editorial-ink)] cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
+          {filteredNavGroups.length === 0 ? (
+            <p className="text-xs text-[var(--editorial-muted)] px-2 py-3 text-center">
+              Sin secciones coincidentes.
+            </p>
+          ) : (
+            filteredNavGroups.map((group) => (
+              <div key={group.title} className="space-y-1.5">
+                <p className="px-2.5 font-display text-[10px] font-extrabold uppercase tracking-[0.16em] text-[var(--editorial-muted)]">
+                  {group.title}
+                </p>
+                <nav className="space-y-1">
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const active = tab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          if (item.id === 'posts') setPostsPresetFilter('all');
+                          if (item.id === 'comments') setCommentsPresetFilter('all');
+                          setTab(item.id);
+                        }}
+                        className={`relative w-full flex items-center justify-between gap-2 px-3 min-h-[40px] rounded-xl text-left text-xs font-display font-bold uppercase tracking-wide transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--editorial-primary)] ${
+                          active
+                            ? 'text-white'
+                            : 'text-[var(--editorial-ink)] hover:bg-[var(--editorial-surface-subtle)]'
+                        }`}
+                      >
+                        {active &&
+                          (motionDisabled ? (
+                            <span
+                              aria-hidden="true"
+                              className="absolute inset-0 rounded-xl bg-[var(--editorial-primary)] shadow-xs"
+                            />
+                          ) : (
+                            <motion.span
+                              layoutId="admin-nav-active"
+                              aria-hidden="true"
+                              transition={{ duration: 0.2, ease: EDITORIAL_EASE }}
+                              className="absolute inset-0 rounded-xl bg-[var(--editorial-primary)] shadow-xs"
+                            />
+                          ))}
+                        <span className="relative z-10 inline-flex items-center gap-2.5 min-w-0">
+                          <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{item.label}</span>
                         </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </nav>
-            </div>
-          ))}
+                        {item.badge !== undefined && (
+                          <span
+                            className={`relative z-10 font-tabular text-[10px] px-2 py-0.5 rounded-full shrink-0 ${
+                              active
+                                ? 'bg-white/20 text-white'
+                                : item.alert
+                                ? 'bg-[var(--editorial-primary)]/15 text-[var(--editorial-primary)]'
+                                : 'bg-[var(--editorial-surface-subtle)] text-[var(--editorial-muted)]'
+                            }`}
+                          >
+                            {item.badge}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </nav>
+              </div>
+            ))
+          )}
         </aside>
 
-        <div className="flex-1 min-w-0 w-full space-y-6">
+        <div className="flex-1 min-w-0 w-full">
+          <EditorialTabTransition tabKey={tab} className="space-y-6">
           {tab === 'posts' && (
             <PostsAdminTab
               allPostsForAdmin={allPostsForAdmin}
               categories={categories}
               adminUid={firebaseUser.uid}
               adminActorName={adminActorName}
+              initialStatusFilter={postsPresetFilter}
               onEditPost={(p) => setEditingPost(p)}
               onNavigate={navigate}
               onNotify={notify}
@@ -809,6 +948,7 @@ export const AdminPanel: React.FC = () => {
               setCfgDraft={setCfgDraft}
               adminUid={firebaseUser.uid}
               adminActorName={adminActorName}
+              initialFilter={commentsPresetFilter}
               onSaveConfig={saveSiteConfig}
               onNotify={notify}
               onAiModerateComment={async (comment) => {
@@ -905,6 +1045,7 @@ export const AdminPanel: React.FC = () => {
               onNotify={notify}
             />
           )}
+          </EditorialTabTransition>
         </div>
       </div>
     </main>

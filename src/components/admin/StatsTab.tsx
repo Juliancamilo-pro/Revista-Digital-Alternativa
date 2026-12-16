@@ -9,7 +9,9 @@ import {
   Timer,
   Users,
 } from 'lucide-react';
+import { motion } from 'motion/react';
 import { AnalyticsEvent, Post } from '../../types/editorial';
+import { EDITORIAL_EASE, useEditorialMotionDisabled } from '../ui/EditorialMotion';
 import {
   EditorialStatCard,
   EmptyState,
@@ -49,6 +51,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
   subscribersCount,
   onOpenArticle,
 }) => {
+  const motionDisabled = useEditorialMotionDisabled();
   const [statsPeriod, setStatsPeriod] = useState<'today' | '7d' | '30d' | 'all'>('30d');
   const [articleQuery, setArticleQuery] = useState('');
 
@@ -247,10 +250,20 @@ export const StatsTab: React.FC<StatsTabProps> = ({
                       </span>
                     </div>
                     <div className="h-2.5 rounded-full overflow-hidden bg-[var(--editorial-surface-subtle)] border border-[var(--editorial-border)]">
-                      <div
-                        className="h-full rounded-full bg-[var(--editorial-primary)] transition-all duration-500"
-                        style={{ width: `${relWidth}%` }}
-                      />
+                      {motionDisabled ? (
+                        <div
+                          className="h-full rounded-full bg-[var(--editorial-primary)]"
+                          style={{ width: `${relWidth}%` }}
+                        />
+                      ) : (
+                        <motion.div
+                          initial={{ scaleX: 0 }}
+                          whileInView={{ scaleX: relWidth / 100 }}
+                          viewport={{ once: true, amount: 0.4 }}
+                          transition={{ duration: 0.5, ease: EDITORIAL_EASE }}
+                          className="h-full w-full origin-left rounded-full bg-[var(--editorial-primary)] will-change-transform"
+                        />
+                      )}
                     </div>
                   </div>
                 );

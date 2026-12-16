@@ -20,6 +20,7 @@ import {
   EditorialNotice,
   editorialInputClass,
 } from './ui/EditorialPrimitives';
+import { EditorialTabTransition } from './ui/EditorialMotion';
 
 const STEPS = [
   { id: 1, label: 'Identidad' },
@@ -243,8 +244,9 @@ export const JoinCollaboratorPage: React.FC = () => {
 
       <form
         onSubmit={handleSubmit}
-        className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-6 sm:p-8 space-y-6 shadow-xs"
+        className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-6 sm:p-8 space-y-6 shadow-sm"
       >
+        <EditorialTabTransition tabKey={`join-step-${step}`}>
         {step === 1 && (
           <div className="space-y-4">
             <div>
@@ -642,6 +644,7 @@ export const JoinCollaboratorPage: React.FC = () => {
             </label>
           </div>
         )}
+        </EditorialTabTransition>
 
         {/* Navegación entre pasos */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[var(--editorial-border)]">

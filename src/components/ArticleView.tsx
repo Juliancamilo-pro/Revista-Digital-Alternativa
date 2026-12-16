@@ -28,6 +28,7 @@ import {
   List,
   ListChecks,
   Pause,
+  Printer,
   Volume2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -37,6 +38,7 @@ import { FontSizeScale, useSite } from '../context/SiteContext';
 import { db } from '../lib/firebase';
 import { inspectMediaUrl } from '../lib/mediaEmbeds';
 import { loadVisitedArticle, saveVisitedArticle } from '../lib/offlineCache';
+import { recordReadingProgress } from '../lib/readingHistory';
 import {
   buildShareLinks,
   formatDateKey,
@@ -51,11 +53,13 @@ import { ArticleBodyBlocks, renderInlineText } from './article/ArticleBodyBlocks
 import { ArticleHeader } from './article/ArticleHeader';
 import { ArticleMediaStage } from './article/ArticleMediaStage';
 import { ArticleReportModal } from './article/ArticleReportModal';
+import { ArticleSelectionToolbar } from './article/ArticleSelectionToolbar';
 import { ArticleShareBar } from './article/ArticleShareBar';
 import { ArticleCard } from './ArticleCard';
 import { AuthorDossierCard } from './AuthorDossierCard';
 import { EditorialArticleSkeleton } from './EditorialSkeletons';
 import { GalleryLightbox, LightboxSlide } from './media/GalleryLightbox';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   EDITORIAL_CONTAINER_CLASS,
   EditorialButton,
@@ -63,6 +67,14 @@ import {
   EmptyState,
   SectionHeader,
 } from './ui/EditorialPrimitives';
+import {
+  EDITORIAL_EASE,
+  EditorialEditionReveal,
+  EditorialReadingBar,
+  EditorialStaggerGroup,
+  EditorialStaggerItem,
+  useEditorialMotionDisabled,
+} from './ui/EditorialMotion';
 
 const CommentsSection = lazy(() =>
   import('./CommentsSection').then((m) => ({ default: m.CommentsSection }))
@@ -89,6 +101,7 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
   } = useSite();
 
   const { isDataSaverActive } = useDataSaver();
+  const motionDisabled = useEditorialMotionDisabled();
   const { firebaseUser, isAdmin, bookmarks, toggleBookmark } = useAuth();
   const {
     currentTrack,
@@ -240,6 +253,7 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
   const [reportOpen, setReportOpen] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const articleBodyRef = useRef<HTMLDivElement | null>(null);
 
   // Speech synthesis state
   const [speechStatus, setSpeechStatus] = useState<'idle' | 'playing' | 'paused'>('idle');
@@ -247,6 +261,7 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
 
   const viewLoggedRef = useRef<string | null>(null);
   const enteredAtRef = useRef<number>(Date.now());
+  const lastRecordedPctRef = useRef<number>(-1);
 
   useEffect(() => {
     setInfographicOpen(false);
@@ -254,6 +269,7 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
     setStandaloneLightbox(null);
     setTranscriptOpen(false);
     setVideoStartSec(undefined);
+    lastRecordedPctRef.current = -1;
   }, [post?.id]);
 
   useEffect(() => {
@@ -268,6 +284,16 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+
+  // Guardar progreso de lectura en el historial local sin saturar localStorage
+  useEffect(() => {
+    if (!post || post.status !== 'published') return;
+    const prev = lastRecordedPctRef.current;
+    if (prev === -1 || scrollProgress >= prev + 5 || (scrollProgress >= 95 && prev < 95)) {
+      lastRecordedPctRef.current = Math.max(prev, scrollProgress);
+      recordReadingProgress(post, scrollProgress);
+    }
+  }, [post, scrollProgress]);
 
   useEffect(() => {
     return () => {
@@ -656,25 +682,29 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
+  const remainingReadMinutes = Math.max(
+    1,
+    Math.ceil((post.readTimeMinutes || 4) * (1 - scrollProgress / 100))
+  );
+  const remainingLabel =
+    scrollProgress >= 95 ? 'Lectura completada' : `Quedan ~${remainingReadMinutes} min`;
+
   return (
     <article className="relative animate-[fade-up-enter_0.3s_ease-out]" style={customAccentStyle}>
-      {/* Barra fija de progreso de lectura */}
-      <div
-        role="progressbar"
-        aria-valuenow={scrollProgress}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-label="Progreso de lectura"
-        className="fixed top-0 left-0 h-1 bg-[var(--editorial-primary)] z-50 transition-[width] duration-100"
-        style={{ width: `${scrollProgress}%` }}
-      />
+      {/* Barra fija de progreso de lectura (solo compositor: scaleX) */}
+      <div className="print-hidden">
+        <EditorialReadingBar />
+      </div>
+      <span className="sr-only" role="progressbar" aria-valuenow={scrollProgress} aria-valuemin={0} aria-valuemax={100}>
+        Progreso de lectura: {scrollProgress}%
+      </span>
 
       {/* Barra de salida de modo lectura */}
       {readingMode && (
-        <div className="sticky top-0 z-40 border-b border-[var(--editorial-border)] bg-[var(--editorial-paper)]/95 backdrop-blur-md">
-          <div className={`${EDITORIAL_CONTAINER_CLASS} py-2.5 flex items-center justify-between`}>
+        <div className="print-hidden sticky top-0 z-40 border-b border-[var(--editorial-border)] bg-[var(--editorial-paper)]/96 backdrop-blur-md">
+          <div className={`${EDITORIAL_CONTAINER_CLASS} py-2.5 flex items-center justify-between gap-3`}>
             <span className="font-display text-xs uppercase tracking-widest text-[var(--editorial-muted)] font-tabular">
-              Modo lectura sin distracciones · {scrollProgress}%
+              Modo lectura · {scrollProgress}% · {remainingLabel}
             </span>
             <EditorialButton variant="secondary" size="sm" onClick={() => setReadingMode(false)}>
               Salir del modo lectura
@@ -688,7 +718,7 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
           <button
             type="button"
             onClick={() => navigate('/')}
-            className="inline-flex items-center gap-1.5 min-h-[36px] text-xs font-display font-bold uppercase tracking-wider text-[var(--editorial-muted)] hover:text-[var(--editorial-primary)] mb-6 cursor-pointer transition-colors"
+            className="print-hidden inline-flex items-center gap-1.5 min-h-[36px] text-xs font-display font-bold uppercase tracking-wider text-[var(--editorial-muted)] hover:text-[var(--editorial-primary)] mb-6 cursor-pointer transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Volver a portada</span>
@@ -770,15 +800,27 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
         {/* Retícula de lectura: riel lateral discreto en escritorio + columna editorial 68ch */}
         <div className={`mt-10 ${readingMode ? '' : 'lg:grid lg:grid-cols-12 lg:gap-8'}`}>
           {!readingMode && (
-            <aside className="hidden lg:block lg:col-span-2">
-              <div className="sticky top-24 space-y-2 rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-3 shadow-xs">
-                <p className="font-display text-[10px] font-bold uppercase tracking-widest text-[var(--editorial-muted)] px-1 font-tabular">
-                  Lectura · {scrollProgress}%
-                </p>
+            <aside className="print-hidden hidden lg:block lg:col-span-2">
+              <div className="sticky top-24 space-y-1.5 rounded-md editorial-double-rule border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-3">
+                <div className="px-1 pb-2 mb-1 border-b border-[var(--editorial-border)] space-y-1">
+                  <div className="flex items-center justify-between font-display text-[10px] font-bold uppercase tracking-widest text-[var(--editorial-muted)] font-tabular">
+                    <span>Lectura</span>
+                    <span className="text-[var(--editorial-ink)]">{scrollProgress}%</span>
+                  </div>
+                  <div className="h-[3px] w-full bg-[var(--editorial-border)] overflow-hidden">
+                    <div
+                      className="h-full bg-[var(--editorial-primary)] transition-all duration-150"
+                      style={{ width: `${scrollProgress}%` }}
+                    />
+                  </div>
+                  <p className="text-[10px] font-tabular text-[var(--editorial-muted)]">
+                    {remainingLabel}
+                  </p>
+                </div>
                 <button
                   type="button"
                   onClick={handleBookmarkClick}
-                  className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-display font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+                  className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-sm text-xs font-display font-bold uppercase tracking-wider cursor-pointer transition-colors ${
                     isSaved
                       ? 'bg-[var(--editorial-primary)]/10 text-[var(--editorial-primary)]'
                       : 'hover:bg-[var(--editorial-surface-subtle)] text-[var(--editorial-ink)]'
@@ -790,7 +832,7 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
                 <button
                   type="button"
                   onClick={handleToggleSpeech}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-display font-bold uppercase tracking-wider hover:bg-[var(--editorial-surface-subtle)] text-[var(--editorial-ink)] cursor-pointer transition-colors"
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-sm text-xs font-display font-bold uppercase tracking-wider hover:bg-[var(--editorial-surface-subtle)] text-[var(--editorial-ink)] cursor-pointer transition-colors"
                 >
                   {speechStatus === 'playing' ? (
                     <Pause className="w-3.5 h-3.5 shrink-0 text-[var(--editorial-primary)]" />
@@ -802,15 +844,23 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
                 <button
                   type="button"
                   onClick={() => setReadingMode(true)}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-display font-bold uppercase tracking-wider hover:bg-[var(--editorial-surface-subtle)] text-[var(--editorial-ink)] cursor-pointer transition-colors"
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-sm text-xs font-display font-bold uppercase tracking-wider hover:bg-[var(--editorial-surface-subtle)] text-[var(--editorial-ink)] cursor-pointer transition-colors"
                 >
                   <BookOpen className="w-3.5 h-3.5 shrink-0" />
                   <span>Enfoque</span>
                 </button>
                 <button
                   type="button"
+                  onClick={() => window.print()}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-sm text-xs font-display font-bold uppercase tracking-wider hover:bg-[var(--editorial-surface-subtle)] text-[var(--editorial-ink)] cursor-pointer transition-colors"
+                >
+                  <Printer className="w-3.5 h-3.5 shrink-0" />
+                  <span>Imprimir / PDF</span>
+                </button>
+                <button
+                  type="button"
                   onClick={handleCopyLink}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-display font-bold uppercase tracking-wider hover:bg-[var(--editorial-surface-subtle)] text-[var(--editorial-ink)] cursor-pointer transition-colors"
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-sm text-xs font-display font-bold uppercase tracking-wider hover:bg-[var(--editorial-surface-subtle)] text-[var(--editorial-ink)] cursor-pointer transition-colors"
                 >
                   {copied ? <Check className="w-3.5 h-3.5 shrink-0 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
                   <span>{copied ? 'Copiado' : 'Enlace'}</span>
@@ -818,7 +868,7 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
                 <button
                   type="button"
                   onClick={() => setReportOpen(true)}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-display font-bold uppercase tracking-wider hover:text-red-600 text-[var(--editorial-muted)] cursor-pointer transition-colors"
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-sm text-xs font-display font-bold uppercase tracking-wider hover:text-red-600 text-[var(--editorial-muted)] cursor-pointer transition-colors"
                 >
                   <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                   <span>Denunciar</span>
@@ -830,8 +880,8 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
           <div className={readingMode ? 'max-w-[65ch] mx-auto w-full' : 'lg:col-span-8 lg:col-start-3 max-w-[65ch] mx-auto w-full'}>
             {/* Puntos clave */}
             {post.keyPoints && post.keyPoints.length > 0 && (
-              <aside className="mb-8 rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-5 space-y-2.5">
-                <h2 className="inline-flex items-center gap-2 font-display text-xs font-extrabold uppercase tracking-widest text-[var(--editorial-primary)]">
+              <aside className="mb-8 rounded-md editorial-double-rule-crimson border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-5 space-y-2.5">
+                <h2 className="inline-flex items-center gap-2 font-display text-xs font-extrabold uppercase tracking-[0.16em] text-[var(--editorial-primary)]">
                   <ListChecks className="w-4 h-4" aria-hidden="true" />
                   <span>Puntos clave</span>
                 </h2>
@@ -847,9 +897,9 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
             {shouldShowToc && (
               <nav
                 aria-label="Tabla de contenidos"
-                className="mb-8 rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-5 space-y-2.5"
+                className="print-hidden mb-8 rounded-md editorial-double-rule border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-5 space-y-2.5"
               >
-                <p className="inline-flex items-center gap-2 font-display text-xs font-extrabold uppercase tracking-widest text-[var(--editorial-primary)]">
+                <p className="inline-flex items-center gap-2 font-display text-xs font-extrabold uppercase tracking-[0.16em] text-[var(--editorial-primary)]">
                   <List className="w-4 h-4" aria-hidden="true" />
                   <span>Tabla de contenidos</span>
                 </p>
@@ -869,7 +919,10 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
             )}
 
             {/* Cuerpo del artículo */}
-            <div className={`space-y-6 font-editorial text-[var(--editorial-ink)] ${fontSizeClass[fontSize]}`}>
+            <div
+              ref={articleBodyRef}
+              className={`space-y-6 font-editorial text-[var(--editorial-ink)] ${fontSizeClass[fontSize]}`}
+            >
               <ArticleBodyBlocks
                 postId={post.id}
                 blocks={bodyBlocks}
@@ -906,7 +959,7 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
 
             {/* Glosario editorial interactivo */}
             {post.glossaryTerms && post.glossaryTerms.length > 0 && (
-              <section className="mt-8 rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-5 space-y-3">
+              <section className="mt-8 rounded-md editorial-double-rule border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-5 space-y-3">
                 <button
                   type="button"
                   onClick={() => setGlossaryOpen((v) => !v)}
@@ -922,29 +975,37 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
                     <ChevronDown className="w-4 h-4 text-[var(--editorial-muted)]" />
                   )}
                 </button>
-                {glossaryOpen && (
-                  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                    {post.glossaryTerms.map((item, idx) => (
-                      <div
-                        key={idx}
-                        className="rounded-xl border border-[var(--editorial-border)] bg-[var(--editorial-surface-subtle)] p-3 space-y-1"
-                      >
-                        <dt className="font-display text-xs font-bold uppercase tracking-wider text-[var(--editorial-ink)]">
-                          {item.term}
-                        </dt>
-                        <dd className="text-xs leading-relaxed text-[var(--editorial-muted)]">
-                          {item.definition}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
+                <AnimatePresence initial={false}>
+                  {glossaryOpen && (
+                    <motion.dl
+                      initial={motionDisabled ? false : { opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={motionDisabled ? undefined : { opacity: 0, height: 0 }}
+                      transition={{ duration: 0.18, ease: EDITORIAL_EASE }}
+                      className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 overflow-hidden"
+                    >
+                      {post.glossaryTerms.map((item, idx) => (
+                        <div
+                          key={idx}
+                          className="rounded-sm border border-[var(--editorial-border)] bg-[var(--editorial-surface-subtle)] p-3 space-y-1"
+                        >
+                          <dt className="font-display text-xs font-bold uppercase tracking-wider text-[var(--editorial-ink)]">
+                            {item.term}
+                          </dt>
+                          <dd className="text-xs leading-relaxed text-[var(--editorial-muted)]">
+                            {item.definition}
+                          </dd>
+                        </div>
+                      ))}
+                    </motion.dl>
+                  )}
+                </AnimatePresence>
               </section>
             )}
 
             {/* Fuentes consultadas */}
             {post.sources && post.sources.length > 0 && (
-              <section className="mt-8 rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-5 space-y-2.5">
+              <section className="mt-8 rounded-md editorial-double-rule border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-5 space-y-2.5">
                 <h3 className="font-display text-xs font-extrabold uppercase tracking-widest text-[var(--editorial-primary)]">
                   Fuentes consultadas
                 </h3>
@@ -973,7 +1034,7 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
 
             {/* Historial de correcciones */}
             {post.corrections && post.corrections.length > 0 && (
-              <section className="mt-8 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5 space-y-3">
+              <section className="mt-8 rounded-md border border-amber-500/40 bg-amber-500/10 p-5 space-y-3">
                 <h3 className="font-display text-xs font-bold uppercase tracking-widest text-amber-800 dark:text-amber-300 flex items-center gap-2">
                   <History className="w-4 h-4" aria-hidden="true" />
                   <span>Historial de correcciones y actualizaciones</span>
@@ -994,6 +1055,8 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
             <ArticleShareBar
               post={post}
               siteName={siteConfig.siteName}
+              authorName={resolvedAuthorName}
+              articleUrl={articleUrl}
               shareLinks={shareLinks}
               copied={copied}
               onCopyLink={handleCopyLink}
@@ -1045,14 +1108,16 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
 
         {/* Artículos relacionados */}
         {relatedPosts.length > 0 && (
-          <section className="mt-14 pt-10 border-t-2 border-[var(--editorial-ink)]/80 space-y-6">
+          <EditorialEditionReveal className="mt-14 pt-10 border-t-2 border-[var(--editorial-ink)]/80 space-y-6">
             <SectionHeader kicker="Sigue leyendo" title="Artículos relacionados" />
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+            <EditorialStaggerGroup className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
               {relatedPosts.map((rp) => (
-                <ArticleCard key={rp.id} post={rp} />
+                <EditorialStaggerItem key={rp.id}>
+                  <ArticleCard post={rp} />
+                </EditorialStaggerItem>
               ))}
-            </div>
-          </section>
+            </EditorialStaggerGroup>
+          </EditorialEditionReveal>
         )}
       </div>
 
@@ -1112,6 +1177,19 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
         postId={post.id}
         postTitle={post.title}
         isAuthenticated={Boolean(firebaseUser)}
+      />
+
+      <ArticleSelectionToolbar
+        containerRef={articleBodyRef}
+        post={post}
+        authorName={resolvedAuthorName}
+        siteName={siteConfig.siteName}
+        onCreateQuoteCard={(text) =>
+          setQuoteShare({
+            text,
+            author: resolvedAuthorName,
+          })
+        }
       />
     </article>
   );

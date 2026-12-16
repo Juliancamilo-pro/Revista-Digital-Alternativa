@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   deleteDoc,
   doc,
@@ -6,17 +6,20 @@ import {
   setDoc,
   updateDoc,
 } from 'firebase/firestore';
-import { Check, EyeOff, MessageSquare, Sparkles, Trash2 } from 'lucide-react';
+import { Check, EyeOff, MessageSquare, Search, Sparkles, Trash2 } from 'lucide-react';
 import { logAdminActivity } from '../../lib/activityLog';
 import { db } from '../../lib/firebase';
-import { generateId } from '../../lib/utils';
+import { formatDateEs, generateId } from '../../lib/utils';
 import { BlockedCommenter, CommentItem, SiteConfig } from '../../types/editorial';
 import {
   EditorialButton,
   EditorialStatCard,
   EmptyState,
+  FilterChip,
   editorialInputClass,
 } from '../ui/EditorialPrimitives';
+
+type CommentFilterMode = 'all' | 'pending' | 'reported' | 'approved' | 'hidden';
 
 interface CommentsAdminTabProps {
   allComments: CommentItem[];
@@ -25,6 +28,7 @@ interface CommentsAdminTabProps {
   setCfgDraft: React.Dispatch<React.SetStateAction<SiteConfig>>;
   adminUid: string;
   adminActorName: string;
+  initialFilter?: CommentFilterMode;
   onSaveConfig: (next: SiteConfig, msg: string, logAction?: string) => Promise<void>;
   onNotify: (msg: string) => void;
   onAiModerateComment?: (comment: CommentItem) => Promise<{
@@ -41,14 +45,21 @@ export const CommentsAdminTab: React.FC<CommentsAdminTabProps> = ({
   setCfgDraft,
   adminUid,
   adminActorName,
+  initialFilter = 'all',
   onSaveConfig,
   onNotify,
   onAiModerateComment,
 }) => {
   const [blockedWordsInput, setBlockedWordsInput] = useState((cfgDraft.blockedWords || []).join(', '));
+  const [statusFilter, setStatusFilter] = useState<CommentFilterMode>(initialFilter);
+  const [searchQuery, setSearchQuery] = useState('');
   const [aiResults, setAiResults] = useState<
     Record<string, { loading?: boolean; label?: string; reason?: string }>
   >({});
+
+  useEffect(() => {
+    setStatusFilter(initialFilter);
+  }, [initialFilter]);
 
   useEffect(() => {
     setBlockedWordsInput((cfgDraft.blockedWords || []).join(', '));
@@ -57,6 +68,19 @@ export const CommentsAdminTab: React.FC<CommentsAdminTabProps> = ({
   const pendingCount = allComments.filter((c) => c.status === 'pending').length;
   const reportedCount = allComments.filter((c) => (c.reportCount || 0) > 0).length;
   const approvedCount = allComments.filter((c) => c.status === 'approved').length;
+  const hiddenCount = allComments.filter((c) => c.status === 'hidden' || c.status === 'spam').length;
+
+  const filteredComments = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return allComments.filter((c) => {
+      if (statusFilter === 'pending' && c.status !== 'pending') return false;
+      if (statusFilter === 'reported' && (c.reportCount || 0) <= 0) return false;
+      if (statusFilter === 'approved' && c.status !== 'approved') return false;
+      if (statusFilter === 'hidden' && c.status !== 'hidden' && c.status !== 'spam') return false;
+      if (!q) return true;
+      return `${c.authorName} ${c.postTitle} ${c.text}`.toLowerCase().includes(q);
+    });
+  }, [allComments, statusFilter, searchQuery]);
 
   const handleAnalyzeComment = async (c: CommentItem) => {
     if (!onAiModerateComment) return;
@@ -83,9 +107,25 @@ export const CommentsAdminTab: React.FC<CommentsAdminTabProps> = ({
     <div className="space-y-6">
       {/* KPI Bar de moderación */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <EditorialStatCard label="Pendientes" value={pendingCount} accent={pendingCount > 0} />
-        <EditorialStatCard label="Reportados" value={reportedCount} />
-        <EditorialStatCard label="Aprobados" value={approvedCount} />
+        <EditorialStatCard
+          label="Pendientes"
+          value={pendingCount}
+          accent={pendingCount > 0}
+          active={statusFilter === 'pending'}
+          onClick={() => setStatusFilter(statusFilter === 'pending' ? 'all' : 'pending')}
+        />
+        <EditorialStatCard
+          label="Reportados"
+          value={reportedCount}
+          active={statusFilter === 'reported'}
+          onClick={() => setStatusFilter(statusFilter === 'reported' ? 'all' : 'reported')}
+        />
+        <EditorialStatCard
+          label="Aprobados"
+          value={approvedCount}
+          active={statusFilter === 'approved'}
+          onClick={() => setStatusFilter(statusFilter === 'approved' ? 'all' : 'approved')}
+        />
         <EditorialStatCard label="Bloqueados" value={blockedList.length} />
       </div>
 
@@ -148,29 +188,80 @@ export const CommentsAdminTab: React.FC<CommentsAdminTabProps> = ({
         </div>
       </div>
 
-      {allComments.length === 0 ? (
+      <div className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              ['all', `Todos (${allComments.length})`],
+              ['pending', `Pendientes (${pendingCount})`],
+              ['reported', `Reportados (${reportedCount})`],
+              ['approved', `Aprobados (${approvedCount})`],
+              ['hidden', `Ocultos (${hiddenCount})`],
+            ] as Array<[CommentFilterMode, string]>
+          ).map(([mode, label]) => (
+            <FilterChip key={mode} active={statusFilter === mode} onClick={() => setStatusFilter(mode)}>
+              {label}
+            </FilterChip>
+          ))}
+        </div>
+        <div className="relative w-full md:w-72">
+          <Search
+            className="w-4 h-4 text-[var(--editorial-muted)] absolute left-3.5 top-1/2 -translate-y-1/2"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Buscar comentario, nota o lector..."
+            aria-label="Buscar comentarios"
+            className={`${editorialInputClass} !pl-10 min-h-[40px] py-2 text-xs`}
+          />
+        </div>
+      </div>
+
+      {filteredComments.length === 0 ? (
         <EmptyState
           icon={<MessageSquare className="w-5 h-5" aria-hidden="true" />}
-          title="Sin comentarios registrados"
-          description="Los comentarios de lectores en tus artículos aparecerán aquí para moderación."
+          title={allComments.length === 0 ? 'Sin comentarios registrados' : 'Sin coincidencias en moderación'}
+          description={
+            allComments.length === 0
+              ? 'Los comentarios de lectores en tus artículos aparecerán aquí para moderación.'
+              : 'Prueba otro filtro o limpia el término de búsqueda.'
+          }
+          action={
+            allComments.length > 0 ? (
+              <EditorialButton
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setStatusFilter('all');
+                  setSearchQuery('');
+                }}
+              >
+                Ver todos los comentarios
+              </EditorialButton>
+            ) : undefined
+          }
         />
       ) : (
         <div className="space-y-2.5">
-          {allComments.map((c) => {
+          {filteredComments.map((c) => {
             const ai = aiResults[c.id];
             return (
               <div
                 key={c.id}
-                className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-4 space-y-2"
+                className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-4 space-y-2 hover:border-[var(--editorial-muted)]/60 transition-colors"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="space-y-1">
+                  <div className="space-y-1 min-w-0">
                     <p className="text-xs text-[var(--editorial-muted)]">
                       <strong className="text-[var(--editorial-ink)]">{c.authorName}</strong> en{' '}
-                      <em>{c.postTitle}</em> · Estado: <strong>{c.status}</strong> · Reportes:{' '}
+                      <em>{c.postTitle}</em> · <span className="font-tabular">{formatDateEs(c.createdAt)}</span> · Estado:{' '}
+                      <strong className="uppercase">{c.status}</strong> · Reportes:{' '}
                       <span className="font-tabular">{c.reportCount || 0}</span>
                     </p>
-                    <p className="text-sm">{c.text}</p>
+                    <p className="text-sm text-[var(--editorial-ink)] leading-relaxed">{c.text}</p>
                   </div>
                   <div className="flex flex-wrap gap-2 text-xs font-display font-bold uppercase shrink-0">
                     {onAiModerateComment && (

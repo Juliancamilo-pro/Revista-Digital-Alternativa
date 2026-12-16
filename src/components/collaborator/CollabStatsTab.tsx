@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { BarChart3, Clock, Globe } from 'lucide-react';
+import { motion } from 'motion/react';
 import { AnalyticsEvent, Post } from '../../types/editorial';
+import { EDITORIAL_EASE, useEditorialMotionDisabled } from '../ui/EditorialMotion';
 import { EditorialModal } from '../ui/EditorialPrimitives';
 
 interface CollabStatsTabProps {
@@ -14,6 +16,7 @@ export const CollabStatsTab: React.FC<CollabStatsTabProps> = ({
   ownAnalytics,
   totalViews,
 }) => {
+  const motionDisabled = useEditorialMotionDisabled();
   const [selectedPost, setSelectedPost] = useState<Post | null>(null);
 
   const formatBreakdown = useMemo(() => {
@@ -93,31 +96,42 @@ export const CollabStatsTab: React.FC<CollabStatsTabProps> = ({
         {myPosts.length === 0 ? (
           <p className="text-sm text-[var(--editorial-muted)]">Aún no hay métricas de lecturas registradas.</p>
         ) : (
-          myPosts.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => setSelectedPost(p)}
-              className="w-full text-left space-y-1.5 group cursor-pointer rounded-xl p-2 -mx-2 hover:bg-[var(--editorial-surface-subtle)] transition-colors"
-            >
-              <div className="flex justify-between text-xs gap-2">
-                <span className="font-semibold truncate max-w-md text-[var(--editorial-ink)] group-hover:text-[var(--editorial-primary)]">
-                  {p.title}
-                </span>
-                <span className="font-tabular text-[var(--editorial-muted)] shrink-0">
-                  {(p.viewCount || 0).toLocaleString('es-CO')} lecturas
-                </span>
-              </div>
-              <div className="h-2 rounded-full overflow-hidden bg-[var(--editorial-surface-subtle)]">
-                <div
-                  className="h-2 bg-[var(--editorial-primary)] transition-all"
-                  style={{
-                    width: `${Math.min(100, Math.round(((p.viewCount || 0) / Math.max(1, totalViews)) * 100))}%`,
-                  }}
-                />
-              </div>
-            </button>
-          ))
+          myPosts.map((p) => {
+            const ratio = Math.min(1, (p.viewCount || 0) / Math.max(1, totalViews));
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setSelectedPost(p)}
+                className="w-full text-left space-y-1.5 group cursor-pointer rounded-xl p-2 -mx-2 hover:bg-[var(--editorial-surface-subtle)] transition-colors"
+              >
+                <div className="flex justify-between text-xs gap-2">
+                  <span className="font-semibold truncate max-w-md text-[var(--editorial-ink)] group-hover:text-[var(--editorial-primary)]">
+                    {p.title}
+                  </span>
+                  <span className="font-tabular text-[var(--editorial-muted)] shrink-0">
+                    {(p.viewCount || 0).toLocaleString('es-CO')} lecturas
+                  </span>
+                </div>
+                <div className="h-2 rounded-full overflow-hidden bg-[var(--editorial-surface-subtle)]">
+                  {motionDisabled ? (
+                    <div
+                      className="h-2 bg-[var(--editorial-primary)]"
+                      style={{ width: `${Math.round(ratio * 100)}%` }}
+                    />
+                  ) : (
+                    <motion.div
+                      initial={{ scaleX: 0 }}
+                      whileInView={{ scaleX: ratio }}
+                      viewport={{ once: true, amount: 0.4 }}
+                      transition={{ duration: 0.5, ease: EDITORIAL_EASE }}
+                      className="h-2 w-full origin-left bg-[var(--editorial-primary)] will-change-transform"
+                    />
+                  )}
+                </div>
+              </button>
+            );
+          })
         )}
       </div>
 

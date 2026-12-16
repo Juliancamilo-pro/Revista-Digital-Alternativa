@@ -90,7 +90,7 @@ export const SecureTipDropboxPage: React.FC = () => {
 
   return (
     <main className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-12 space-y-6 animate-fade-up">
-      <section className="rounded-3xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] overflow-hidden shadow-xs">
+      <section className="tolima-weave-bg editorial-broadsheet-grain rounded-3xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] overflow-hidden shadow-sm">
         <TricolorHairline />
         <div className="p-6 sm:p-8 space-y-3">
           <div className="flex flex-wrap items-center gap-2 font-display text-xs font-bold uppercase tracking-[0.16em] text-[var(--editorial-primary)]">
@@ -106,6 +106,30 @@ export const SecureTipDropboxPage: React.FC = () => {
             Comparte documentos públicos, alertas territoriales, casos de corrupción, vulneraciones laborales o ambientales para evaluación periodística. Este canal solo es visible para la dirección editorial; no exige registro ni nombre.
           </p>
         </div>
+      </section>
+
+      <section aria-label="Cómo funciona el buzón seguro" className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <article className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-4 space-y-1.5">
+          <p className="font-tabular text-xs font-extrabold text-[var(--editorial-primary)]">01 · Qué enviar</p>
+          <p className="font-display text-sm font-extrabold uppercase tracking-tight">Pistas verificables</p>
+          <p className="text-xs font-editorial text-[var(--editorial-muted)] leading-relaxed">
+            Contratos públicos, documentos comunitarios, alertas ambientales o testimonios con fecha y entidad.
+          </p>
+        </article>
+        <article className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-4 space-y-1.5">
+          <p className="font-tabular text-xs font-extrabold text-[var(--editorial-primary)]">02 · Reserva total</p>
+          <p className="font-display text-sm font-extrabold uppercase tracking-tight">Sin registro obligatorio</p>
+          <p className="text-xs font-editorial text-[var(--editorial-muted)] leading-relaxed">
+            No necesitas crear cuenta ni dejar correo. Solo comparte contacto si autorizas respuesta editorial.
+          </p>
+        </article>
+        <article className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-4 space-y-1.5">
+          <p className="font-tabular text-xs font-extrabold text-[var(--editorial-primary)]">03 · Seguimiento</p>
+          <p className="font-display text-sm font-extrabold uppercase tracking-tight">Revisión directa</p>
+          <p className="text-xs font-editorial text-[var(--editorial-muted)] leading-relaxed">
+            La dirección editorial recibe un código de trazabilidad para contrastar la información recibida.
+          </p>
+        </article>
       </section>
 
       <EditorialNotice tone="info">

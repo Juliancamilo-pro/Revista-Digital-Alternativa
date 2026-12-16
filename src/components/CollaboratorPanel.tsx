@@ -18,6 +18,7 @@ import {
   CheckCircle2,
   Clock,
   Edit3,
+  ExternalLink,
   FileEdit,
   HelpCircle,
   KeyRound,
@@ -28,12 +29,13 @@ import {
   Reply,
   User,
 } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
 import { useSite } from '../context/SiteContext';
 import { db } from '../lib/firebase';
 import { computeInactivityState } from '../lib/inactivityLifecycle';
 import { generateId, toDate } from '../lib/utils';
-import { AnalyticsEvent, CommentItem, Post, UserNotification } from '../types/editorial';
+import { AnalyticsEvent, CommentItem, Post, PostStatus, UserNotification } from '../types/editorial';
 import { CollabCalendarTab } from './collaborator/CollabCalendarTab';
 import { CollabHelpTab } from './collaborator/CollabHelpTab';
 import { CollabNotificationsTab } from './collaborator/CollabNotificationsTab';
@@ -42,11 +44,16 @@ import { CollabPostsTab } from './collaborator/CollabPostsTab';
 import { CollabProfileTab } from './collaborator/CollabProfileTab';
 import { CollabStatsTab } from './collaborator/CollabStatsTab';
 import {
+  EDITORIAL_EASE,
+  EditorialTabTransition,
+  useEditorialMotionDisabled,
+} from './ui/EditorialMotion';
+import {
+  EDITORIAL_CONTAINER_CLASS,
   EditorialButton,
   EditorialNotice,
   EditorialStatCard,
   EmptyState,
-  FilterChip,
   editorialInputClass,
 } from './ui/EditorialPrimitives';
 import { VerifiedBadge } from './VerifiedBadge';
@@ -79,7 +86,9 @@ export const CollaboratorPanel: React.FC = () => {
   } = useAuth();
   const { myPosts, siteConfig, navigate, setAuthModalOpen } = useSite();
 
+  const motionDisabled = useEditorialMotionDisabled();
   const [tab, setTab] = useState<CollabTab>('posts');
+  const [postsPresetFilter, setPostsPresetFilter] = useState<'all' | PostStatus>('all');
   const [editingPost, setEditingPost] = useState<Post | null | undefined>(undefined);
   const [ownComments, setOwnComments] = useState<CommentItem[]>([]);
   const [ownAnalytics, setOwnAnalytics] = useState<AnalyticsEvent[]>([]);
@@ -266,26 +275,67 @@ export const CollaboratorPanel: React.FC = () => {
     );
   }
 
+  const navItems: Array<{
+    id: CollabTab;
+    label: string;
+    badge?: number;
+    alert?: boolean;
+    icon: typeof Edit3;
+  }> = [
+    { id: 'posts', label: 'Publicaciones', badge: myPosts.length, icon: Edit3 },
+    { id: 'comments', label: 'Comentarios', badge: ownComments.length, icon: MessageSquare },
+    { id: 'chat', label: 'Chat interno', icon: MessageCircle },
+    { id: 'calendar', label: 'Calendario', icon: Calendar },
+    {
+      id: 'notifications',
+      label: 'Avisos',
+      badge: unreadNotifsCount > 0 ? unreadNotifsCount : undefined,
+      alert: unreadNotifsCount > 0,
+      icon: Bell,
+    },
+    { id: 'stats', label: 'Estadísticas', icon: BarChart3 },
+    { id: 'profile', label: 'Mi perfil y privacidad', icon: User },
+    { id: 'permissions', label: 'Solicitar permisos', icon: KeyRound },
+    { id: 'help', label: 'Guía editorial', icon: HelpCircle },
+  ];
+
+  const activeNavLabel = navItems.find((i) => i.id === tab)?.label || 'Publicaciones';
+
   return (
-    <main className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 animate-fade-up">
-      <header className="border-b-2 border-[var(--editorial-ink)]/85 pb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <p className="font-display text-xs font-bold uppercase tracking-[0.14em] text-[var(--editorial-primary)]">
-            Panel autónomo de colaborador
-          </p>
-          <h1 className="font-display text-3xl sm:text-4xl font-extrabold uppercase tracking-tight flex items-center gap-2 text-[var(--editorial-ink)]">
-            <span>{collaboratorProfile?.name || userAccount?.displayName}</span>
-            {isVerifiedCollab && <VerifiedBadge size="md" />}
-          </h1>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <EditorialButton variant="secondary" size="md" onClick={() => navigate(`/colaborador/${firebaseUser.uid}`)}>
-            Ver perfil público
-          </EditorialButton>
-          <EditorialButton size="md" onClick={() => setEditingPost(null)}>
-            <Plus className="w-4 h-4" />
-            <span>Nueva publicación</span>
-          </EditorialButton>
+    <main className={`${EDITORIAL_CONTAINER_CLASS} py-6 sm:py-8 space-y-6`}>
+      {/* Cabecera estudio de colaborador */}
+      <header className="relative overflow-hidden rounded-md editorial-double-rule border border-[var(--editorial-border-strong)] bg-[var(--editorial-surface)] p-5 sm:p-7">
+        <div className="tricolor-hairline absolute top-0 left-0 right-0" aria-hidden="true" />
+        <div className="tolima-weave-bg absolute inset-0 opacity-20 pointer-events-none" aria-hidden="true" />
+        <div className="relative flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-2 font-display text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--editorial-primary)]">
+              <span>Mesa de redacción</span>
+              <span aria-hidden="true" className="text-[var(--editorial-muted)]">/</span>
+              <span className="text-[var(--editorial-ink)]">{activeNavLabel}</span>
+            </div>
+            <h1 className="font-display text-3xl sm:text-4xl font-extrabold uppercase tracking-tight flex flex-wrap items-center gap-2 text-[var(--editorial-ink)]">
+              <span>{collaboratorProfile?.name || userAccount?.displayName}</span>
+              {isVerifiedCollab && <VerifiedBadge size="md" />}
+            </h1>
+            <p className="text-xs sm:text-sm text-[var(--editorial-muted)]">
+              Gestiona tus entregas editoriales, métricas de lectura, conversaciones internas y privacidad pública.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <EditorialButton
+              variant="secondary"
+              size="sm"
+              onClick={() => navigate(`/colaborador/${firebaseUser.uid}`)}
+            >
+              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Ver perfil público</span>
+            </EditorialButton>
+            <EditorialButton size="md" onClick={() => setEditingPost(null)}>
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              <span>Nueva publicación</span>
+            </EditorialButton>
+          </div>
         </div>
       </header>
 
@@ -301,7 +351,7 @@ export const CollaboratorPanel: React.FC = () => {
             inactivity.stage === 'due_for_deletion';
           if (!showWarn || collaboratorProfile.protectedAccount) return null;
           return (
-            <div className="rounded-2xl border border-amber-500/45 bg-amber-500/10 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+            <div className="rounded-md border border-amber-500/45 bg-amber-500/10 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
               <div className="space-y-1">
                 <p className="font-display text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
                   Aviso de permanencia por actividad
@@ -334,56 +384,152 @@ export const CollaboratorPanel: React.FC = () => {
 
       {panelNotice && <EditorialNotice tone="success">{panelNotice}</EditorialNotice>}
 
-      {/* Resumen KPI */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4" aria-label="Resumen editorial">
-        <EditorialStatCard label="Publicadas" value={publishedCount} accent icon={<CheckCircle2 className="w-4 h-4" />} />
-        <EditorialStatCard label="En revisión" value={reviewCount} icon={<Clock className="w-4 h-4" />} />
-        <EditorialStatCard label="Borradores" value={draftCount} icon={<FileEdit className="w-4 h-4" />} />
+      {/* Resumen KPI interactivo */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4" aria-label="Resumen editorial">
+        <EditorialStatCard
+          label="Publicadas"
+          value={publishedCount}
+          hint="Clic para ver publicadas"
+          accent
+          active={tab === 'posts' && postsPresetFilter === 'published'}
+          icon={<CheckCircle2 className="w-4 h-4" aria-hidden="true" />}
+          onClick={() => {
+            setPostsPresetFilter('published');
+            setTab('posts');
+          }}
+        />
+        <EditorialStatCard
+          label="En revisión"
+          value={reviewCount}
+          hint="Clic para ver en cola"
+          active={tab === 'posts' && postsPresetFilter === 'in_review'}
+          icon={<Clock className="w-4 h-4" aria-hidden="true" />}
+          onClick={() => {
+            setPostsPresetFilter('in_review');
+            setTab('posts');
+          }}
+        />
+        <EditorialStatCard
+          label="Borradores"
+          value={draftCount}
+          hint="Clic para continuar editando"
+          active={tab === 'posts' && postsPresetFilter === 'draft'}
+          icon={<FileEdit className="w-4 h-4" aria-hidden="true" />}
+          onClick={() => {
+            setPostsPresetFilter('draft');
+            setTab('posts');
+          }}
+        />
         <EditorialStatCard
           label="Lecturas totales"
           value={totalViews.toLocaleString('es-CO')}
-          hint={`Promedio ${avgReadSec} s por visita`}
-          icon={<BarChart3 className="w-4 h-4" />}
+          hint={`Promedio ${avgReadSec} s · clic para métricas`}
+          active={tab === 'stats'}
+          icon={<BarChart3 className="w-4 h-4" aria-hidden="true" />}
+          onClick={() => setTab('stats')}
         />
       </section>
 
-      {/* Pestañas */}
-      <nav aria-label="Secciones del panel" className="flex flex-wrap gap-2 border-b border-[var(--editorial-border)] pb-3">
-        {(
-          [
-            ['posts', `Publicaciones (${myPosts.length})`, Edit3],
-            ['comments', `Comentarios (${ownComments.length})`, MessageSquare],
-            ['chat', 'Chat interno', MessageCircle],
-            ['calendar', 'Calendario', Calendar],
-            [
-              'notifications',
-              unreadNotifsCount > 0 ? `Avisos (${unreadNotifsCount})` : 'Avisos',
-              Bell,
-            ],
-            ['stats', 'Estadísticas', BarChart3],
-            ['profile', 'Mi perfil y privacidad', User],
-            ['permissions', 'Solicitar permisos', KeyRound],
-            ['help', 'Guía editorial', HelpCircle],
-          ] as const
-        ).map(([key, label, Icon]) => (
-          <FilterChip key={key} active={tab === key} onClick={() => setTab(key)}>
-            <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{label}</span>
-          </FilterChip>
-        ))}
-      </nav>
-
       {panelError && <EditorialNotice tone="error">{panelError}</EditorialNotice>}
 
-      {tab === 'posts' && (
-        <CollabPostsTab
-          myPosts={myPosts}
-          authorUid={firebaseUser.uid}
-          onEditPost={(p) => setEditingPost(p)}
-          onNavigate={navigate}
-          onError={setPanelError}
-        />
-      )}
+      {/* Selector móvil */}
+      <div className="lg:hidden space-y-2">
+        <label
+          htmlFor="collab-mobile-nav"
+          className="block font-display text-[11px] font-bold uppercase tracking-wider text-[var(--editorial-muted)]"
+        >
+          Sección del panel
+        </label>
+        <select
+          id="collab-mobile-nav"
+          value={tab}
+          onChange={(e) => setTab(e.target.value as CollabTab)}
+          className={editorialInputClass}
+        >
+          {navItems.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.label}
+              {item.badge !== undefined ? ` (${item.badge})` : ''}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="flex flex-col lg:flex-row items-start gap-6 xl:gap-8">
+        <aside
+          aria-label="Navegación de colaborador"
+          className="hidden lg:block w-64 shrink-0 sticky top-24 rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-4 space-y-1.5 shadow-xs"
+        >
+          <p className="px-2.5 pb-1 font-display text-[10px] font-extrabold uppercase tracking-[0.16em] text-[var(--editorial-muted)]">
+            Estudio editorial
+          </p>
+          <nav className="space-y-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    if (item.id === 'posts') setPostsPresetFilter('all');
+                    setTab(item.id);
+                  }}
+                  className={`relative w-full flex items-center justify-between gap-2 px-3 min-h-[40px] rounded-xl text-left text-xs font-display font-bold uppercase tracking-wide transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--editorial-primary)] ${
+                    active
+                      ? 'text-white'
+                      : 'text-[var(--editorial-ink)] hover:bg-[var(--editorial-surface-subtle)]'
+                  }`}
+                >
+                  {active &&
+                    (motionDisabled ? (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-xl bg-[var(--editorial-primary)] shadow-xs"
+                      />
+                    ) : (
+                      <motion.span
+                        layoutId="collab-nav-active"
+                        aria-hidden="true"
+                        transition={{ duration: 0.2, ease: EDITORIAL_EASE }}
+                        className="absolute inset-0 rounded-xl bg-[var(--editorial-primary)] shadow-xs"
+                      />
+                    ))}
+                  <span className="relative z-10 inline-flex items-center gap-2.5 min-w-0">
+                    <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{item.label}</span>
+                  </span>
+                  {item.badge !== undefined && (
+                    <span
+                      className={`relative z-10 font-tabular text-[10px] px-2 py-0.5 rounded-full shrink-0 ${
+                        active
+                          ? 'bg-white/20 text-white'
+                          : item.alert
+                          ? 'bg-[var(--editorial-primary)]/15 text-[var(--editorial-primary)]'
+                          : 'bg-[var(--editorial-surface-subtle)] text-[var(--editorial-muted)]'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </aside>
+
+        <div className="flex-1 min-w-0 w-full">
+          <EditorialTabTransition tabKey={tab} className="space-y-6">
+          {tab === 'posts' && (
+            <CollabPostsTab
+              myPosts={myPosts}
+              authorUid={firebaseUser.uid}
+              initialStatusFilter={postsPresetFilter}
+              onEditPost={(p) => setEditingPost(p)}
+              onNavigate={navigate}
+              onError={setPanelError}
+            />
+          )}
 
       {tab === 'comments' && (
         <div className="space-y-3">
@@ -534,6 +680,9 @@ export const CollaboratorPanel: React.FC = () => {
       )}
 
       {tab === 'help' && <CollabHelpTab />}
+          </EditorialTabTransition>
+        </div>
+      </div>
     </main>
   );
 };

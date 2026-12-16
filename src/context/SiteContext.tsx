@@ -17,6 +17,7 @@ import { AdminPublicIdentity, Category, CollaboratorPublic, HomepageSectionConfi
 import { useAuth } from './AuthContext';
 
 export type FontSizeScale = 'sm' | 'md' | 'lg' | 'xl';
+export type PaperTheme = 'paper' | 'sepia' | 'dark';
 
 interface SiteContextValue {
   siteConfig: SiteConfig;
@@ -39,6 +40,8 @@ interface SiteContextValue {
   loading: boolean;
   isDark: boolean;
   toggleDark: () => void;
+  paperTheme: PaperTheme;
+  setPaperTheme: (theme: PaperTheme) => void;
   fontSize: FontSizeScale;
   setFontSize: (size: FontSizeScale) => void;
   readingMode: boolean;
@@ -47,6 +50,10 @@ interface SiteContextValue {
   navigate: (path: string) => void;
   authModalOpen: boolean;
   setAuthModalOpen: (open: boolean) => void;
+  commandPaletteOpen: boolean;
+  setCommandPaletteOpen: (open: boolean) => void;
+  briefingModalOpen: boolean;
+  setBriefingModalOpen: (open: boolean) => void;
 }
 
 const SiteContext = createContext<SiteContextValue | null>(null);
@@ -92,16 +99,22 @@ export const SiteProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState<boolean>(() => loadFeedCache().length === 0);
   const siteNameRef = useRef<string>(DEFAULT_SITE_CONFIG.siteName);
 
-  const [isDark, setIsDark] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    return localStorage.getItem('revista_theme') === 'dark';
+  const [paperTheme, setPaperThemeState] = useState<PaperTheme>(() => {
+    if (typeof window === 'undefined') return 'paper';
+    const stored = localStorage.getItem('revista_theme');
+    if (stored === 'dark' || stored === 'sepia') return stored;
+    return 'paper';
   });
+  const isDark = paperTheme === 'dark';
+
   const [fontSize, setFontSizeState] = useState<FontSizeScale>(() => {
     if (typeof window === 'undefined') return 'md';
     return (localStorage.getItem('revista_font_size') as FontSizeScale) || 'md';
   });
   const [readingMode, setReadingMode] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [briefingModalOpen, setBriefingModalOpen] = useState(false);
 
   const [currentPath, setCurrentPath] = useState<string>(() => {
     if (typeof window === 'undefined') return '/';
@@ -125,14 +138,14 @@ export const SiteProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     const root = document.documentElement;
-    if (isDark) {
-      root.classList.add('dark');
-      localStorage.setItem('revista_theme', 'dark');
-    } else {
-      root.classList.remove('dark');
-      localStorage.setItem('revista_theme', 'light');
+    root.classList.toggle('dark', paperTheme === 'dark');
+    root.classList.toggle('sepia', paperTheme === 'sepia');
+    try {
+      localStorage.setItem('revista_theme', paperTheme === 'paper' ? 'light' : paperTheme);
+    } catch {
+      // Ignore storage restrictions
     }
-  }, [isDark]);
+  }, [paperTheme]);
 
   useEffect(() => {
     siteNameRef.current = siteConfig.siteName;
@@ -149,8 +162,12 @@ export const SiteProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
+  const setPaperTheme = useCallback((theme: PaperTheme) => {
+    setPaperThemeState(theme);
+  }, []);
+
   const toggleDark = useCallback(() => {
-    setIsDark((d) => !d);
+    setPaperThemeState((prev) => (prev === 'dark' ? 'paper' : 'dark'));
   }, []);
 
   useEffect(() => {
@@ -410,6 +427,8 @@ export const SiteProvider: React.FC<{ children: React.ReactNode }> = ({ children
       loading,
       isDark,
       toggleDark,
+      paperTheme,
+      setPaperTheme,
       fontSize,
       setFontSize,
       readingMode,
@@ -418,6 +437,10 @@ export const SiteProvider: React.FC<{ children: React.ReactNode }> = ({ children
       navigate,
       authModalOpen,
       setAuthModalOpen,
+      commandPaletteOpen,
+      setCommandPaletteOpen,
+      briefingModalOpen,
+      setBriefingModalOpen,
     }),
     [
       siteConfig,
@@ -435,12 +458,16 @@ export const SiteProvider: React.FC<{ children: React.ReactNode }> = ({ children
       loading,
       isDark,
       toggleDark,
+      paperTheme,
+      setPaperTheme,
       fontSize,
       setFontSize,
       readingMode,
       currentPath,
       navigate,
       authModalOpen,
+      commandPaletteOpen,
+      briefingModalOpen,
     ]
   );
 

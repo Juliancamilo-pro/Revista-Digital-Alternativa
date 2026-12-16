@@ -17,7 +17,7 @@ import {
   Post,
   UserAccount,
 } from '../../types/editorial';
-import { EditorialModal, EmptyState, editorialInputClass } from '../ui/EditorialPrimitives';
+import { EditorialModal, EmptyState, FilterChip, editorialInputClass } from '../ui/EditorialPrimitives';
 import { VerifiedBadge } from '../VerifiedBadge';
 
 interface CollaboratorsAdminTabProps {
@@ -42,6 +42,7 @@ export const CollaboratorsAdminTab: React.FC<CollaboratorsAdminTabProps> = ({
   extraLifecycleNode,
 }) => {
   const [collabSearch, setCollabSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'pending' | 'suspended'>('all');
   const [inspectedCollab, setInspectedCollab] = useState<{
     publicDoc: CollaboratorPublic;
     settings: CollaboratorSettings | null;
@@ -49,41 +50,76 @@ export const CollaboratorsAdminTab: React.FC<CollaboratorsAdminTabProps> = ({
     loading: boolean;
   } | null>(null);
 
+  const statusCounts = useMemo(() => {
+    let active = 0;
+    let pending = 0;
+    let suspended = 0;
+    for (const c of allCollaborators) {
+      if (c.status === 'active') active += 1;
+      else if (c.status === 'suspended') suspended += 1;
+      else pending += 1;
+    }
+    return {
+      all: allCollaborators.length,
+      active,
+      pending,
+      suspended,
+    };
+  }, [allCollaborators]);
+
   const filteredCollaborators = useMemo(() => {
     const q = collabSearch.trim().toLowerCase();
-    if (!q) return allCollaborators;
-    return allCollaborators.filter(
-      (c) =>
+    return allCollaborators.filter((c) => {
+      if (statusFilter !== 'all' && c.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
         c.name.toLowerCase().includes(q) ||
         (c.outletType || '').toLowerCase().includes(q) ||
         (c.status || '').toLowerCase().includes(q)
-    );
-  }, [allCollaborators, collabSearch]);
+      );
+    });
+  }, [allCollaborators, collabSearch, statusFilter]);
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-xl font-extrabold uppercase tracking-tight">
-            Red de colaboradores ({allCollaborators.length})
-          </h2>
-          <p className="text-xs text-[var(--editorial-muted)]">
-            Aprueba, suspende, ordena el directorio público e inspecciona expedientes privados.
-          </p>
+      <div className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-xl font-extrabold uppercase tracking-tight">
+              Red de colaboradores ({allCollaborators.length})
+            </h2>
+            <p className="text-xs text-[var(--editorial-muted)]">
+              Aprueba, suspende, ordena el directorio público e inspecciona expedientes privados.
+            </p>
+          </div>
+          <div className="relative w-full sm:w-72">
+            <Search
+              className="w-4 h-4 text-[var(--editorial-muted)] absolute left-3.5 top-1/2 -translate-y-1/2"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={collabSearch}
+              onChange={(e) => setCollabSearch(e.target.value)}
+              placeholder="Buscar colaborador o estado..."
+              aria-label="Buscar colaborador"
+              className={`${editorialInputClass} !pl-10 min-h-[40px] py-2 text-xs`}
+            />
+          </div>
         </div>
-        <div className="relative w-full sm:w-72">
-          <Search
-            className="w-4 h-4 text-[var(--editorial-muted)] absolute left-3.5 top-1/2 -translate-y-1/2"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            value={collabSearch}
-            onChange={(e) => setCollabSearch(e.target.value)}
-            placeholder="Buscar colaborador o estado..."
-            aria-label="Buscar colaborador"
-            className={`${editorialInputClass} pl-10 py-2 text-xs`}
-          />
+        <div className="flex flex-wrap gap-1.5">
+          {(
+            [
+              ['all', `Todos (${statusCounts.all})`],
+              ['active', `Activos (${statusCounts.active})`],
+              ['pending', `Pendientes (${statusCounts.pending})`],
+              ['suspended', `Suspendidos (${statusCounts.suspended})`],
+            ] as const
+          ).map(([st, label]) => (
+            <FilterChip key={st} active={statusFilter === st} onClick={() => setStatusFilter(st)}>
+              {label}
+            </FilterChip>
+          ))}
         </div>
       </div>
 
@@ -119,8 +155,14 @@ export const CollaboratorsAdminTab: React.FC<CollaboratorsAdminTabProps> = ({
                       <button
                         type="button"
                         onClick={() => onNavigate(`/colaborador/${col.uid}`)}
-                        className="inline-flex items-center gap-1.5 hover:text-[var(--editorial-primary)] cursor-pointer text-left"
+                        className="inline-flex items-center gap-2 hover:text-[var(--editorial-primary)] cursor-pointer text-left"
                       >
+                        <span
+                          aria-hidden="true"
+                          className="w-7 h-7 rounded-full bg-[var(--editorial-primary)]/10 text-[var(--editorial-primary)] font-display text-[11px] font-extrabold uppercase flex items-center justify-center shrink-0 border border-[var(--editorial-primary)]/20"
+                        >
+                          {(col.name || 'C').trim().slice(0, 2)}
+                        </span>
                         <span>{col.name}</span>
                         {col.status === 'active' && <VerifiedBadge size="xs" />}
                       </button>

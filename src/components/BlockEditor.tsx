@@ -1350,29 +1350,41 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [effectiveInitialPost?.id, focusedBlockIdx]);
 
-  return (
-    <div className="rounded-2xl border border-neutral-300 dark:border-neutral-800 bg-white dark:bg-[#141414] p-5 sm:p-8 space-y-6">
-      <EditorToolbar
-        isEditing={Boolean(effectiveInitialPost)}
-        status={effectiveInitialPost?.status || 'draft'}
-        canDuplicate={Boolean(effectiveInitialPost)}
-        duplicating={false}
-        revisionsCount={combinedRevisions.length}
-        showReadabilityPanel={showReadabilityPanel}
-        showPreview={showPreview}
-        aiLoading={aiAssistLoading}
-        onDuplicate={handleDuplicateInEditor}
-        onOpenRevisions={() => setRevisionsOpen(true)}
-        onToggleReadability={() => setShowReadabilityPanel((v) => !v)}
-        onRequestAiAssist={() => void handleRequestAiAssist()}
-        onTogglePreview={() => setShowPreview((p) => !p)}
-        onCancel={onCancel}
-      />
+  const liveReadMinutes = useMemo(
+    () => Math.max(1, Math.min(180, estimateReadTime(blocks, subtitle))),
+    [blocks, subtitle]
+  );
 
-      <p className="text-xs text-[var(--editorial-muted)] -mt-3">
-        {autoSavedAt ? `Borrador guardado localmente a las ${autoSavedAt}` : 'Guardado automático de borrador activo'}
-        {uploadingInfo ? ` · ${uploadingInfo}` : ''}
-      </p>
+  return (
+    <div className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] overflow-hidden shadow-xs">
+      <div className="tricolor-hairline" aria-hidden="true" />
+      <div className="p-4 sm:p-8 space-y-6">
+        <EditorToolbar
+          isEditing={Boolean(effectiveInitialPost)}
+          status={effectiveInitialPost?.status || 'draft'}
+          canDuplicate={Boolean(effectiveInitialPost)}
+          duplicating={false}
+          revisionsCount={combinedRevisions.length}
+          showReadabilityPanel={showReadabilityPanel}
+          showPreview={showPreview}
+          aiLoading={aiAssistLoading}
+          onDuplicate={handleDuplicateInEditor}
+          onOpenRevisions={() => setRevisionsOpen(true)}
+          onToggleReadability={() => setShowReadabilityPanel((v) => !v)}
+          onRequestAiAssist={() => void handleRequestAiAssist()}
+          onTogglePreview={() => setShowPreview((p) => !p)}
+          onCancel={onCancel}
+        />
+
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--editorial-muted)] px-1">
+          <span>
+            {autoSavedAt ? `Borrador guardado localmente a las ${autoSavedAt}` : 'Guardado automático de borrador activo'}
+            {uploadingInfo ? ` · ${uploadingInfo}` : ''}
+          </span>
+          <span className="font-tabular font-semibold text-[var(--editorial-ink)]">
+            {blocks.length} bloques · ~{liveReadMinutes} min de lectura
+          </span>
+        </div>
 
       {showReadabilityPanel && (
         <ReadabilityAndLinksPanel
@@ -1493,15 +1505,15 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
       />
 
       {uploadProgress !== null && (
-        <div className="rounded-xl border border-neutral-300 dark:border-neutral-700 bg-[#F8F6F1] dark:bg-[#1A1A1A] p-3 space-y-1.5">
+        <div className="rounded-xl border border-[var(--editorial-border)] bg-[var(--editorial-surface-subtle)] p-3 space-y-1.5">
           <div className="flex justify-between text-xs font-display font-bold uppercase">
             <span>{uploadingInfo || 'Procesando archivo...'}</span>
             <span className="font-tabular">{uploadProgress}%</span>
           </div>
-          <div className="h-2 rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden">
+          <div className="h-2 rounded-full bg-[var(--editorial-border)] overflow-hidden">
             <div
-              className="h-2 bg-[var(--editorial-primary)] transition-all duration-150"
-              style={{ width: `${uploadProgress}%` }}
+              className="h-full w-full origin-left bg-[var(--editorial-primary)] transition-transform duration-150 will-change-transform"
+              style={{ transform: `scaleX(${Math.max(0, Math.min(1, uploadProgress / 100))})` }}
             />
           </div>
         </div>
@@ -2395,41 +2407,51 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
             )}
           </div>
 
-          {/* Action Buttons */}
-          <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-neutral-300 dark:border-neutral-800">
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => handleSave('published')}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[var(--editorial-primary)] hover:bg-[var(--editorial-accent)] text-white font-display font-bold uppercase tracking-wider text-xs cursor-pointer disabled:opacity-60"
-            >
-              <Send className="w-3.5 h-3.5" />
-              <span>
-                {!isAdmin && !siteConfig.autoPublishCollaborators ? 'Enviar a revisión' : 'Publicar ahora'}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => handleSave('draft')}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-neutral-400 dark:border-neutral-700 font-display font-bold uppercase tracking-wider text-xs cursor-pointer"
-            >
-              <Save className="w-3.5 h-3.5" />
-              <span>Guardar borrador</span>
-            </button>
-
-            {scheduledForInput && (
+          {/* Sticky Editorial Action Dock */}
+          <div className="sticky bottom-4 z-10 rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)]/95 backdrop-blur-md px-4 py-3.5 shadow-lg flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 disabled={saving}
-                onClick={() => handleSave('scheduled')}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-neutral-400 dark:border-neutral-700 font-display font-bold uppercase tracking-wider text-xs cursor-pointer"
+                onClick={() => handleSave('published')}
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[var(--editorial-primary)] hover:bg-[var(--editorial-accent)] text-white font-display font-bold uppercase tracking-wider text-xs cursor-pointer transition-all active:scale-[0.98] shadow-sm disabled:opacity-60"
               >
-                <FileText className="w-3.5 h-3.5" />
-                <span>Programar</span>
+                <Send className="w-3.5 h-3.5" />
+                <span>
+                  {saving
+                    ? 'Guardando...'
+                    : !isAdmin && !siteConfig.autoPublishCollaborators
+                    ? 'Enviar a revisión'
+                    : 'Publicar ahora'}
+                </span>
               </button>
-            )}
+
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => handleSave('draft')}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-[var(--editorial-border)] bg-[var(--editorial-paper)] hover:border-[var(--editorial-ink)] font-display font-bold uppercase tracking-wider text-xs cursor-pointer transition-all active:scale-[0.98] disabled:opacity-60"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>Guardar borrador</span>
+              </button>
+
+              {scheduledForInput && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => handleSave('scheduled')}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-[var(--editorial-border)] bg-[var(--editorial-paper)] hover:border-[var(--editorial-primary)] font-display font-bold uppercase tracking-wider text-xs cursor-pointer transition-all active:scale-[0.98] disabled:opacity-60"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Programar</span>
+                </button>
+              )}
+            </div>
+
+            <span className="hidden md:inline font-tabular text-[11px] text-[var(--editorial-muted)]">
+              {blocks.length} bloques · ~{liveReadMinutes} min lectura
+            </span>
           </div>
         </div>
 
@@ -2478,6 +2500,7 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
           }
         }}
       />
+      </div>
     </div>
   );
 };

@@ -11,9 +11,15 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useMediaPlayer } from '../context/MediaPlayerContext';
 import { useSite } from '../context/SiteContext';
 import { formatSecondsToTimestamp, sanitizeExternalUrl } from '../lib/utils';
+import {
+  EDITORIAL_EASE,
+  EditorialAudioVisualizer,
+  useEditorialMotionDisabled,
+} from './ui/EditorialMotion';
 
 const SPEED_OPTIONS = [1, 1.5, 2];
 
@@ -38,11 +44,10 @@ export const MiniAudioPlayer: React.FC = () => {
     closePlayer,
   } = useMediaPlayer();
   const { navigate } = useSite();
+  const motionDisabled = useEditorialMotionDisabled();
 
-  if (!currentTrack) return null;
-
-  const pct = duration > 0 ? Math.min(100, Math.round((currentTime / duration) * 100)) : 0;
-  const idxInQueue = queue.findIndex((q) => q.postId === currentTrack.postId);
+  const progressScale = duration > 0 ? Math.min(1, Math.max(0, currentTime / duration)) : 0;
+  const idxInQueue = currentTrack ? queue.findIndex((q) => q.postId === currentTrack.postId) : -1;
   const hasNext = idxInQueue >= 0 && idxInQueue + 1 < queue.length;
 
   const cycleRate = () => {
@@ -51,16 +56,13 @@ export const MiniAudioPlayer: React.FC = () => {
     setPlaybackRate(nextRate);
   };
 
-  return (
-    <aside
-      aria-label="Reproductor de audio continuo"
-      className="fixed bottom-0 inset-x-0 z-50 bg-[#121111]/96 backdrop-blur-md text-[#F4F1EA] border-t border-white/10 shadow-2xl"
-    >
-      {/* Barra superior interactiva de avance */}
-      <div className="relative h-1.5 w-full bg-white/10 group">
+  const dockInner = currentTrack ? (
+    <div className="bg-[#121111]/96 backdrop-blur-md text-[#F4F1EA] border-t border-white/10 shadow-2xl">
+      {/* Barra superior interactiva de avance (GPU scaleX) */}
+      <div className="relative h-1.5 w-full bg-white/10 group overflow-hidden">
         <div
-          className="h-full bg-[var(--editorial-primary)] transition-[width] duration-150"
-          style={{ width: `${pct}%` }}
+          className="h-full w-full origin-left bg-gradient-to-r from-[var(--editorial-primary)] to-[var(--editorial-accent)] transition-transform duration-150 will-change-transform"
+          style={{ transform: `scaleX(${progressScale})` }}
         />
         <input
           type="range"
@@ -73,14 +75,18 @@ export const MiniAudioPlayer: React.FC = () => {
         />
       </div>
 
-      <div className="max-w-7xl mx-auto h-[60px] px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
+      <div className="max-w-7xl mx-auto h-[62px] px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
         <button
           type="button"
           onClick={() => navigate(`/articulo/${currentTrack.slug}`)}
           className="min-w-0 flex items-center gap-3 text-left cursor-pointer group"
         >
-          <span className="w-9 h-9 rounded-xl bg-[var(--editorial-primary)]/20 border border-[var(--editorial-primary)]/35 text-[var(--editorial-primary)] flex items-center justify-center shrink-0">
-            <Headphones className="w-4 h-4" aria-hidden="true" />
+          <span className="w-9 h-9 rounded-xl bg-[var(--editorial-primary)]/20 border border-[var(--editorial-primary)]/40 text-[var(--editorial-primary)] flex items-center justify-center shrink-0">
+            {isPlaying ? (
+              <EditorialAudioVisualizer playing bars={4} className="h-3.5" />
+            ) : (
+              <Headphones className="w-4 h-4" aria-hidden="true" />
+            )}
           </span>
           <span className="min-w-0">
             <span className="block text-xs sm:text-sm font-display font-bold truncate group-hover:text-white transition-colors">
@@ -94,6 +100,7 @@ export const MiniAudioPlayer: React.FC = () => {
               <span className="block text-[11px] text-neutral-400 truncate">
                 {currentTrack.authorName}
                 {currentTrack.episodeNumber ? ` · Ep. ${currentTrack.episodeNumber}` : ''}
+                {queue.length > 1 && idxInQueue >= 0 ? ` · Pista ${idxInQueue + 1} de ${queue.length}` : ''}
               </span>
             )}
           </span>
@@ -131,7 +138,7 @@ export const MiniAudioPlayer: React.FC = () => {
             type="button"
             onClick={togglePlayPause}
             aria-label={isPlaying ? 'Pausar audio' : 'Reproducir audio'}
-            className="w-9 h-9 rounded-full bg-[var(--editorial-primary)] hover:bg-[var(--editorial-accent)] text-white flex items-center justify-center cursor-pointer transition-colors shadow-sm"
+            className="w-9 h-9 rounded-full bg-[var(--editorial-primary)] hover:bg-[var(--editorial-accent)] text-white flex items-center justify-center cursor-pointer transition-all active:scale-95 shadow-sm"
           >
             {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
           </button>
@@ -204,6 +211,24 @@ export const MiniAudioPlayer: React.FC = () => {
           </button>
         </div>
       </div>
-    </aside>
+    </div>
+  ) : null;
+
+  return (
+    <AnimatePresence>
+      {currentTrack && (
+        <motion.aside
+          key="mini-audio-player-dock"
+          aria-label="Reproductor de audio continuo"
+          initial={motionDisabled ? false : { y: 28, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={motionDisabled ? undefined : { y: 28, opacity: 0 }}
+          transition={{ duration: motionDisabled ? 0 : 0.24, ease: EDITORIAL_EASE }}
+          className="fixed bottom-0 inset-x-0 z-50"
+        >
+          {dockInner}
+        </motion.aside>
+      )}
+    </AnimatePresence>
   );
 };

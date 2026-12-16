@@ -1,14 +1,15 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { doc, deleteDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { CheckCircle2, Clock, Copy, Edit3, EyeOff, FileEdit, Search } from 'lucide-react';
 import { db } from '../../lib/firebase';
-import { buildCleanDuplicatePostPayload, generateId } from '../../lib/utils';
+import { buildCleanDuplicatePostPayload, formatDateEs, generateId } from '../../lib/utils';
 import { Post, PostStatus } from '../../types/editorial';
-import { EditorialButton, EmptyState, editorialInputClass } from '../ui/EditorialPrimitives';
+import { EditorialButton, EmptyState, FilterChip, editorialInputClass } from '../ui/EditorialPrimitives';
 
 interface CollabPostsTabProps {
   myPosts: Post[];
   authorUid: string;
+  initialStatusFilter?: 'all' | PostStatus;
   onEditPost: (post: Post | null) => void;
   onNavigate: (path: string) => void;
   onError: (msg: string) => void;
@@ -55,12 +56,34 @@ function renderPostStatusBadge(status: PostStatus) {
 export const CollabPostsTab: React.FC<CollabPostsTabProps> = ({
   myPosts,
   authorUid,
+  initialStatusFilter = 'all',
   onEditPost,
   onNavigate,
   onError,
 }) => {
   const [postQuery, setPostQuery] = useState('');
-  const [postStatusFilter, setPostStatusFilter] = useState<'all' | PostStatus>('all');
+  const [postStatusFilter, setPostStatusFilter] = useState<'all' | PostStatus>(initialStatusFilter);
+
+  useEffect(() => {
+    setPostStatusFilter(initialStatusFilter);
+  }, [initialStatusFilter]);
+
+  const statusCounts = useMemo(() => {
+    const counts: Record<'all' | PostStatus, number> = {
+      all: myPosts.length,
+      published: 0,
+      in_review: 0,
+      draft: 0,
+      scheduled: 0,
+      unpublished: 0,
+    };
+    for (const p of myPosts) {
+      if (p.status in counts) {
+        counts[p.status] += 1;
+      }
+    }
+    return counts;
+  }, [myPosts]);
 
   const filteredPosts = useMemo(() => {
     const q = postQuery.trim().toLowerCase();
@@ -98,8 +121,25 @@ export const CollabPostsTab: React.FC<CollabPostsTabProps> = ({
   return (
     <div className="space-y-4">
       {myPosts.length > 0 && (
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
+        <div className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-4 space-y-3">
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                ['all', 'Todas'],
+                ['published', 'Publicadas'],
+                ['in_review', 'En revisión'],
+                ['draft', 'Borradores'],
+                ['scheduled', 'Programadas'],
+                ['unpublished', 'Retiradas'],
+              ] as Array<['all' | PostStatus, string]>
+            ).map(([st, label]) => (
+              <FilterChip key={st} active={postStatusFilter === st} onClick={() => setPostStatusFilter(st)}>
+                <span>{label}</span>
+                <span className="font-tabular opacity-75">({statusCounts[st]})</span>
+              </FilterChip>
+            ))}
+          </div>
+          <div className="relative">
             <Search
               className="w-4 h-4 text-[var(--editorial-muted)] absolute left-3.5 top-1/2 -translate-y-1/2"
               aria-hidden="true"
@@ -109,22 +149,9 @@ export const CollabPostsTab: React.FC<CollabPostsTabProps> = ({
               value={postQuery}
               onChange={(e) => setPostQuery(e.target.value)}
               placeholder="Filtrar tus publicaciones por título, categoría o formato..."
-              className={`${editorialInputClass} !pl-10`}
+              className={`${editorialInputClass} !pl-10 min-h-[42px] py-2`}
             />
           </div>
-          <select
-            aria-label="Filtrar por estado"
-            value={postStatusFilter}
-            onChange={(e) => setPostStatusFilter(e.target.value as 'all' | PostStatus)}
-            className={`${editorialInputClass} sm:w-56`}
-          >
-            <option value="all">Todos los estados</option>
-            <option value="published">Publicadas</option>
-            <option value="in_review">En revisión</option>
-            <option value="draft">Borradores</option>
-            <option value="scheduled">Programadas</option>
-            <option value="unpublished">Retiradas</option>
-          </select>
         </div>
       )}
 
@@ -168,14 +195,17 @@ export const CollabPostsTab: React.FC<CollabPostsTabProps> = ({
             <tbody className="divide-y divide-[var(--editorial-border)]">
               {filteredPosts.map((p) => (
                 <tr key={p.id} className="hover:bg-[var(--editorial-surface-subtle)]/60 transition-colors">
-                  <td className="px-4 py-3 font-semibold max-w-sm">
+                  <td className="px-4 py-3 font-semibold max-w-sm space-y-0.5">
                     <button
                       type="button"
                       onClick={() => onNavigate(`/articulo/${p.slug}`)}
-                      className="text-left hover:text-[var(--editorial-primary)] cursor-pointer text-[var(--editorial-ink)]"
+                      className="text-left hover:text-[var(--editorial-primary)] cursor-pointer text-[var(--editorial-ink)] block leading-snug"
                     >
                       {p.title}
                     </button>
+                    <p className="text-[11px] font-normal text-[var(--editorial-muted)] font-tabular">
+                      {p.categoryName} · {formatDateEs(p.publishedAt || p.createdAt)}
+                    </p>
                   </td>
                   <td className="px-4 py-3 text-xs uppercase font-display text-[var(--editorial-muted)]">{p.type}</td>
                   <td className="px-4 py-3">{renderPostStatusBadge(p.status)}</td>

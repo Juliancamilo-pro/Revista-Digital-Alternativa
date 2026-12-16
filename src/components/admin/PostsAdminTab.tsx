@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   deleteDoc,
   doc,
@@ -12,7 +12,7 @@ import { logAdminActivity } from '../../lib/activityLog';
 import { db } from '../../lib/firebase';
 import { runIdempotentPostsMigration } from '../../lib/postMigration';
 import { isTimestampLike } from '../../lib/postValidation';
-import { buildCleanDuplicatePostPayload, generateId, toDate } from '../../lib/utils';
+import { buildCleanDuplicatePostPayload, formatDateEs, generateId, toDate } from '../../lib/utils';
 import { Category, Post, PostStatus } from '../../types/editorial';
 import { EditorialButton, EmptyState, FilterChip, editorialInputClass } from '../ui/EditorialPrimitives';
 
@@ -44,6 +44,7 @@ interface PostsAdminTabProps {
   categories: Category[];
   adminUid: string;
   adminActorName: string;
+  initialStatusFilter?: 'all' | PostStatus;
   onEditPost: (post: Post | null) => void;
   onNavigate: (path: string) => void;
   onNotify: (msg: string) => void;
@@ -54,13 +55,35 @@ export const PostsAdminTab: React.FC<PostsAdminTabProps> = ({
   categories,
   adminUid,
   adminActorName,
+  initialStatusFilter = 'all',
   onEditPost,
   onNavigate,
   onNotify,
 }) => {
-  const [statusFilter, setStatusFilter] = useState<'all' | PostStatus>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | PostStatus>(initialStatusFilter);
   const [postSearch, setPostSearch] = useState('');
   const [migratingPosts, setMigratingPosts] = useState(false);
+
+  useEffect(() => {
+    setStatusFilter(initialStatusFilter);
+  }, [initialStatusFilter]);
+
+  const statusCounts = useMemo(() => {
+    const counts: Record<'all' | PostStatus, number> = {
+      all: allPostsForAdmin.length,
+      published: 0,
+      in_review: 0,
+      scheduled: 0,
+      draft: 0,
+      unpublished: 0,
+    };
+    for (const p of allPostsForAdmin) {
+      if (p.status in counts) {
+        counts[p.status] += 1;
+      }
+    }
+    return counts;
+  }, [allPostsForAdmin]);
 
   const filteredAdminPosts = useMemo(() => {
     const q = postSearch.trim().toLowerCase();
@@ -82,7 +105,8 @@ export const PostsAdminTab: React.FC<PostsAdminTabProps> = ({
           <div className="flex flex-wrap items-center gap-1.5">
             {(['all', 'published', 'in_review', 'scheduled', 'draft', 'unpublished'] as const).map((st) => (
               <FilterChip key={st} active={statusFilter === st} onClick={() => setStatusFilter(st)}>
-                {st === 'all' ? 'Todas' : POST_STATUS_META[st].label}
+                <span>{st === 'all' ? 'Todas' : POST_STATUS_META[st].label}</span>
+                <span className="font-tabular opacity-75">({statusCounts[st]})</span>
               </FilterChip>
             ))}
           </div>
@@ -172,14 +196,17 @@ export const PostsAdminTab: React.FC<PostsAdminTabProps> = ({
                 const meta = POST_STATUS_META[p.status] || POST_STATUS_META.draft;
                 return (
                   <tr key={p.id} className="hover:bg-[var(--editorial-surface-subtle)]/55 transition-colors">
-                    <td className="px-4 py-3 font-semibold max-w-xs">
+                    <td className="px-4 py-3 font-semibold max-w-xs space-y-0.5">
                       <button
                         type="button"
                         onClick={() => onNavigate(`/articulo/${p.slug}`)}
-                        className="text-left hover:text-[var(--editorial-primary)] cursor-pointer transition-colors"
+                        className="text-left hover:text-[var(--editorial-primary)] cursor-pointer transition-colors block leading-snug"
                       >
                         {p.title}
                       </button>
+                      <p className="text-[11px] font-normal text-[var(--editorial-muted)] font-tabular">
+                        {p.type} · {formatDateEs(p.publishedAt || p.createdAt)}
+                      </p>
                     </td>
                     <td className="px-4 py-3 text-xs">{p.authorName}</td>
                     <td className="px-4 py-3 text-xs text-[var(--editorial-muted)]">{p.categoryName}</td>

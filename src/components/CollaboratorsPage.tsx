@@ -25,6 +25,10 @@ import {
   editorialInputClass,
 } from './ui/EditorialPrimitives';
 import { VerifiedBadge } from './VerifiedBadge';
+import {
+  EditorialStaggerGroup,
+  EditorialStaggerItem,
+} from './ui/EditorialMotion';
 
 const EditorialNetworkIllustration: React.FC = () => (
   <svg
@@ -134,7 +138,7 @@ export const CollaboratorsPage: React.FC = () => {
     return (
       <article
         key={c.uid}
-        className="h-full rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-6 flex flex-col justify-between shadow-xs hover:shadow-lg hover:border-[var(--editorial-primary)]/45 transition-all"
+        className="h-full rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-6 flex flex-col justify-between shadow-xs hover:shadow-xl hover:border-[var(--editorial-primary)]/45 hover:-translate-y-0.5 transition-all"
       >
         <div className="space-y-4">
           <div className="flex items-start gap-4">
@@ -487,9 +491,13 @@ export const CollaboratorsPage: React.FC = () => {
             }
           />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
-            {filteredCollabs.map(renderCollaboratorCard)}
-          </div>
+          <EditorialStaggerGroup className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
+            {filteredCollabs.map((collab) => (
+              <EditorialStaggerItem key={collab.uid}>
+                {renderCollaboratorCard(collab)}
+              </EditorialStaggerItem>
+            ))}
+          </EditorialStaggerGroup>
         )}
       </section>
     </main>

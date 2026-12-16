@@ -39,7 +39,7 @@ export const SupportPage: React.FC = () => {
 
   return (
     <main className="max-w-4xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-8 animate-fade-up">
-      <section className="rounded-3xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] overflow-hidden shadow-xs">
+      <section className="tolima-weave-bg editorial-broadsheet-grain rounded-3xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] overflow-hidden shadow-sm">
         <TricolorHairline />
         <div className="p-6 sm:p-10 space-y-5">
           <div className="flex flex-wrap items-center gap-2 font-display text-xs font-bold uppercase tracking-[0.14em] text-[var(--editorial-primary)]">
@@ -91,8 +91,8 @@ export const SupportPage: React.FC = () => {
                     onClick={() => setSelectedAmount(amount)}
                     className={`rounded-xl border px-4 py-3 text-left transition-all cursor-pointer ${
                       selected
-                        ? 'border-[var(--editorial-primary)] bg-[var(--editorial-primary)] text-white shadow-sm'
-                        : 'border-[var(--editorial-border)] bg-[var(--editorial-paper)] hover:border-[var(--editorial-primary)]/60 text-[var(--editorial-ink)]'
+                        ? 'border-[var(--editorial-primary)] bg-[var(--editorial-primary)] text-white shadow-md -translate-y-0.5'
+                        : 'border-[var(--editorial-border)] bg-[var(--editorial-paper)] hover:border-[var(--editorial-primary)]/60 hover:-translate-y-px text-[var(--editorial-ink)]'
                     }`}
                   >
                     <span className="block font-display text-lg font-extrabold font-tabular">

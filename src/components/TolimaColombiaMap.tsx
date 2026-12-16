@@ -120,6 +120,25 @@ export const TolimaColombiaMap: React.FC<TolimaColombiaMapProps> = ({
     return map;
   }, [posts]);
 
+  const isTolimaSelected = Boolean(
+    selectedRegion && (selectedRegion.includes('Tolima') || selectedRegion.includes('Magdalena'))
+  );
+
+  const handleSvgRegionActivate = (regionId: string) => {
+    onSelectRegion(selectedRegion === regionId ? null : regionId);
+  };
+
+  const handleSvgKeyDown = (e: React.KeyboardEvent, regionId: string) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handleSvgRegionActivate(regionId);
+    }
+  };
+
+  const hoveredHint = selectedRegion
+    ? `Filtro activo: ${selectedRegion}`
+    : 'Haz clic en una región del mapa o en la lista para filtrar';
+
   return (
     <section
       aria-label="Mapa editorial de cobertura en Tolima y Colombia"
@@ -147,67 +166,124 @@ export const TolimaColombiaMap: React.FC<TolimaColombiaMapProps> = ({
         )}
       </div>
 
-      <div className={compact ? 'grid grid-cols-1 gap-4' : 'grid grid-cols-1 lg:grid-cols-12 gap-5 items-center'}>
-        {!compact && (
-          <div className="lg:col-span-4 rounded-xl border border-[var(--editorial-border)] bg-[var(--editorial-surface-subtle)] p-4 flex flex-col items-center justify-center text-center space-y-2">
-            <svg
-              viewBox="0 0 220 240"
-              aria-hidden="true"
-              className="w-40 h-44 text-[var(--editorial-ink)]"
+      <div className={compact ? 'grid grid-cols-1 lg:grid-cols-12 gap-5 items-center' : 'grid grid-cols-1 lg:grid-cols-12 gap-5 items-center'}>
+        <div
+          className={`${
+            compact ? 'lg:col-span-3 p-3.5' : 'lg:col-span-4 p-4'
+          } rounded-xl border border-[var(--editorial-border)] bg-[var(--editorial-surface-subtle)] flex flex-col items-center justify-center text-center space-y-2`}
+        >
+          <svg
+            viewBox="0 0 220 240"
+            role="img"
+            aria-label="Mapa interactivo de macro-regiones de Colombia con eje en Tolima"
+            className={compact ? 'w-32 h-36 text-[var(--editorial-ink)] select-none' : 'w-40 h-44 text-[var(--editorial-ink)] select-none'}
+          >
+            {/* Región Caribe */}
+            <path
+              d="M78,24 L134,18 L156,52 L138,76 L118,80 L84,68 Z"
+              role="button"
+              tabIndex={0}
+              aria-label={`Filtrar por Región Caribe (${counts['Caribe'] || 0} notas)`}
+              aria-pressed={selectedRegion === 'Caribe'}
+              onClick={() => handleSvgRegionActivate('Caribe')}
+              onKeyDown={(e) => handleSvgKeyDown(e, 'Caribe')}
+              fill={selectedRegion === 'Caribe' ? 'var(--editorial-primary)' : 'currentColor'}
+              fillOpacity={selectedRegion === 'Caribe' ? '0.82' : '0.1'}
+              stroke="currentColor"
+              strokeOpacity={selectedRegion === 'Caribe' ? '0.85' : '0.35'}
+              strokeWidth="1.5"
+              className="cursor-pointer transition-opacity hover:opacity-80 focus:outline-none"
             >
-              {/* Esquema editorial estilizado de las macro-regiones de Colombia con foco central en Tolima */}
-              <path
-                d="M78,24 L134,18 L156,52 L138,76 L118,80 L84,68 Z"
-                fill="currentColor"
-                fillOpacity={selectedRegion === 'Caribe' ? '0.28' : '0.09'}
-                stroke="currentColor"
-                strokeOpacity="0.35"
-                strokeWidth="1.5"
-              />
-              <path
-                d="M54,70 L84,68 L74,138 L46,144 L40,104 Z"
-                fill="currentColor"
-                fillOpacity={selectedRegion === 'Pacífico' ? '0.28' : '0.09'}
-                stroke="currentColor"
-                strokeOpacity="0.35"
-                strokeWidth="1.5"
-              />
-              <path
-                d="M84,68 L138,76 L142,138 L92,150 L74,138 Z"
-                fill="currentColor"
-                fillOpacity={selectedRegion === 'Bogotá y Región Andina' ? '0.28' : '0.12'}
-                stroke="currentColor"
-                strokeOpacity="0.35"
-                strokeWidth="1.5"
-              />
-              <path
-                d="M142,84 L196,98 L188,162 L138,166 L124,218 L88,196 L92,150 L142,138 Z"
-                fill="currentColor"
-                fillOpacity={selectedRegion === 'Orinoquía y Amazonía' ? '0.28' : '0.09'}
-                stroke="currentColor"
-                strokeOpacity="0.35"
-                strokeWidth="1.5"
-              />
-              {/* Corazón del Tolima resaltado */}
-              <path
-                d="M86,102 L106,96 L112,126 L94,142 L80,126 Z"
-                fill="var(--editorial-primary)"
-                fillOpacity={selectedRegion?.includes('Tolima') || selectedRegion?.includes('Magdalena') ? '0.9' : '0.68'}
-                stroke="var(--editorial-ink)"
-                strokeWidth="1.5"
-              />
-              <circle cx="96" cy="116" r="3.5" fill="#FFFFFF" />
-            </svg>
-            <p className="font-display text-xs font-bold uppercase tracking-wider text-[var(--editorial-ink)]">
-              Tolima, eje andino y cobertura nacional
-            </p>
-            <p className="text-[11px] text-[var(--editorial-muted)] font-editorial">
-              Selecciona una región para filtrar notas etiquetadas o asociadas al territorio.
-            </p>
-          </div>
-        )}
+              <title>Caribe ({counts['Caribe'] || 0})</title>
+            </path>
+            {/* Región Pacífico */}
+            <path
+              d="M54,70 L84,68 L74,138 L46,144 L40,104 Z"
+              role="button"
+              tabIndex={0}
+              aria-label={`Filtrar por Región Pacífico (${counts['Pacífico'] || 0} notas)`}
+              aria-pressed={selectedRegion === 'Pacífico'}
+              onClick={() => handleSvgRegionActivate('Pacífico')}
+              onKeyDown={(e) => handleSvgKeyDown(e, 'Pacífico')}
+              fill={selectedRegion === 'Pacífico' ? 'var(--editorial-primary)' : 'currentColor'}
+              fillOpacity={selectedRegion === 'Pacífico' ? '0.82' : '0.1'}
+              stroke="currentColor"
+              strokeOpacity={selectedRegion === 'Pacífico' ? '0.85' : '0.35'}
+              strokeWidth="1.5"
+              className="cursor-pointer transition-opacity hover:opacity-80 focus:outline-none"
+            >
+              <title>Pacífico ({counts['Pacífico'] || 0})</title>
+            </path>
+            {/* Región Andina y Bogotá */}
+            <path
+              d="M84,68 L138,76 L142,138 L92,150 L74,138 Z"
+              role="button"
+              tabIndex={0}
+              aria-label={`Filtrar por Bogotá y Región Andina (${counts['Bogotá y Región Andina'] || 0} notas)`}
+              aria-pressed={selectedRegion === 'Bogotá y Región Andina'}
+              onClick={() => handleSvgRegionActivate('Bogotá y Región Andina')}
+              onKeyDown={(e) => handleSvgKeyDown(e, 'Bogotá y Región Andina')}
+              fill={selectedRegion === 'Bogotá y Región Andina' ? 'var(--editorial-primary)' : 'currentColor'}
+              fillOpacity={selectedRegion === 'Bogotá y Región Andina' ? '0.82' : '0.13'}
+              stroke="currentColor"
+              strokeOpacity={selectedRegion === 'Bogotá y Región Andina' ? '0.85' : '0.35'}
+              strokeWidth="1.5"
+              className="cursor-pointer transition-opacity hover:opacity-80 focus:outline-none"
+            >
+              <title>Bogotá y Región Andina ({counts['Bogotá y Región Andina'] || 0})</title>
+            </path>
+            {/* Orinoquía y Amazonía */}
+            <path
+              d="M142,84 L196,98 L188,162 L138,166 L124,218 L88,196 L92,150 L142,138 Z"
+              role="button"
+              tabIndex={0}
+              aria-label={`Filtrar por Orinoquía y Amazonía (${counts['Orinoquía y Amazonía'] || 0} notas)`}
+              aria-pressed={selectedRegion === 'Orinoquía y Amazonía'}
+              onClick={() => handleSvgRegionActivate('Orinoquía y Amazonía')}
+              onKeyDown={(e) => handleSvgKeyDown(e, 'Orinoquía y Amazonía')}
+              fill={selectedRegion === 'Orinoquía y Amazonía' ? 'var(--editorial-primary)' : 'currentColor'}
+              fillOpacity={selectedRegion === 'Orinoquía y Amazonía' ? '0.82' : '0.1'}
+              stroke="currentColor"
+              strokeOpacity={selectedRegion === 'Orinoquía y Amazonía' ? '0.85' : '0.35'}
+              strokeWidth="1.5"
+              className="cursor-pointer transition-opacity hover:opacity-80 focus:outline-none"
+            >
+              <title>Orinoquía y Amazonía ({counts['Orinoquía y Amazonía'] || 0})</title>
+            </path>
+            {/* Corazón del Tolima interactivo */}
+            <path
+              d="M86,102 L106,96 L112,126 L94,142 L80,126 Z"
+              role="button"
+              tabIndex={0}
+              aria-label={`Filtrar por Ibagué y Centro Tolima (${counts['Ibagué y Centro Tolima'] || 0} notas)`}
+              aria-pressed={isTolimaSelected}
+              onClick={() => handleSvgRegionActivate('Ibagué y Centro Tolima')}
+              onKeyDown={(e) => handleSvgKeyDown(e, 'Ibagué y Centro Tolima')}
+              fill="var(--editorial-primary)"
+              fillOpacity={isTolimaSelected ? '1' : '0.72'}
+              stroke="var(--editorial-ink)"
+              strokeWidth={isTolimaSelected ? '2.2' : '1.5'}
+              className="cursor-pointer transition-all hover:opacity-95 focus:outline-none"
+            >
+              <title>Ibagué y Centro Tolima ({counts['Ibagué y Centro Tolima'] || 0})</title>
+            </path>
+            <circle cx="96" cy="116" r="3.5" fill="#FFFFFF" pointerEvents="none" />
+          </svg>
+          <p className="font-display text-[11px] font-bold uppercase tracking-wider text-[var(--editorial-ink)]">
+            {compact ? 'Mapa interactivo · Tolima y país' : 'Tolima, eje andino y cobertura nacional'}
+          </p>
+          <p className="text-[11px] text-[var(--editorial-muted)] font-editorial leading-snug">
+            {hoveredHint}
+          </p>
+        </div>
 
-        <div className={compact ? 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2' : 'lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5'}>
+        <div
+          className={
+            compact
+              ? 'lg:col-span-9 grid grid-cols-2 sm:grid-cols-3 gap-2.5'
+              : 'lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5'
+          }
+        >
           {EDITORIAL_REGIONS.map((reg) => {
             const count = counts[reg.id] || 0;
             const active = selectedRegion === reg.id;

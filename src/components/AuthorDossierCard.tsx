@@ -322,16 +322,10 @@ export const AuthorDossierCard: React.FC<AuthorDossierCardProps> = ({
             )}
           </div>
           {dossier.topics.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {dossier.topics.map((t) => (
-                <span
-                  key={t}
-                  className="px-2.5 py-0.5 rounded-full border border-[var(--editorial-border)] bg-[var(--editorial-surface-subtle)] text-[11px] font-display uppercase tracking-wider text-[var(--editorial-ink)]"
-                >
-                  {t}
-                </span>
-              ))}
-            </div>
+            <p className="pt-1 text-xs font-display font-bold uppercase tracking-wider text-[var(--editorial-muted)]">
+              <span className="text-[var(--editorial-primary)] mr-1.5">Cobertura:</span>
+              {dossier.topics.join(' · ')}
+            </p>
           )}
         </div>
       </div>
@@ -422,7 +416,7 @@ export const AuthorDossierCard: React.FC<AuthorDossierCardProps> = ({
               <h2 className="font-display text-xs font-bold uppercase tracking-widest text-[var(--editorial-primary)]">
                 Contacto y redes
               </h2>
-              <div className="flex flex-wrap gap-2.5 text-xs font-display font-bold uppercase tracking-wider">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-display font-bold uppercase tracking-wider">
                 {cleanWeb && (
                   <a
                     href={cleanWeb}
@@ -441,23 +435,38 @@ export const AuthorDossierCard: React.FC<AuthorDossierCardProps> = ({
                     <Mail className="w-3.5 h-3.5" /> {dossier.publicEmail}
                   </a>
                 )}
-                {dossier.socialTwitter && (
-                  <span className="px-3.5 py-1.5 rounded-full bg-[var(--editorial-surface-subtle)] border border-[var(--editorial-border)]">
-                    X: {dossier.socialTwitter}
-                  </span>
-                )}
-                {dossier.socialInstagram && (
-                  <span className="px-3.5 py-1.5 rounded-full bg-[var(--editorial-surface-subtle)] border border-[var(--editorial-border)]">
-                    Instagram: {dossier.socialInstagram}
-                  </span>
-                )}
-                {dossier.socialYoutube && (
-                  <span className="px-3.5 py-1.5 rounded-full bg-[var(--editorial-surface-subtle)] border border-[var(--editorial-border)]">
-                    YouTube: {dossier.socialYoutube}
-                  </span>
-                )}
+                {[
+                  dossier.socialTwitter ? `X: ${dossier.socialTwitter}` : '',
+                  dossier.socialInstagram ? `Instagram: ${dossier.socialInstagram}` : '',
+                  dossier.socialYoutube ? `YouTube: ${dossier.socialYoutube}` : '',
+                ]
+                  .filter(Boolean)
+                  .map((handle, index) => (
+                    <span key={handle} className="text-[var(--editorial-ink)]/85">
+                      {index > 0 ? `· ${handle}` : handle}
+                    </span>
+                  ))}
               </div>
             </div>
+          )}
+        </div>
+      )}
+
+      {!(dossier.bio || dossier.profession || hasWorkBlock || politicalLabel || hasContactBlock) && (
+        <div className="rounded-2xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <p className="font-display text-xs font-bold uppercase tracking-widest text-[var(--editorial-primary)]">
+              Ficha editorial verificada
+            </p>
+            <p className="text-sm font-editorial text-[var(--editorial-muted)] leading-relaxed">
+              {dossier.name} participa en {dossier.outletLabel.toLowerCase()}
+              {dossier.showPostCount ? ` con ${postCount} ${postCount === 1 ? 'entrega publicada' : 'entregas publicadas'}` : ''}. Consulta abajo su archivo firmado en la revista.
+            </p>
+          </div>
+          {verified && (
+            <span className="font-display text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 shrink-0">
+              Firma verificada
+            </span>
           )}
         </div>
       )}
