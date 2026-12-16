@@ -41,6 +41,7 @@ import {
 import {
   estimateReadTime,
   generateId,
+  resolveBrandLogoUrl,
   sanitizeExternalUrl,
   slugify,
   stripUndefinedDeep,
@@ -424,7 +425,7 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
   }, [cloudRevisions, revisions]);
 
   const saveRevisionSnapshot = async (label: string, syncToCloud = false) => {
-    if (!title.trim() && blocks.every((b) => !b.text?.trim())) return;
+    if (!title.trim() && blocks.every((b) => !b.text?.trim() && !b.ovSaid?.trim() && !b.ovFound?.trim())) return;
     const revId = generateId('rev');
     const safeTitle = (title.trim() || 'Sin título').slice(0, 220);
     const safeSubtitle = subtitle.trim().slice(0, 500);
@@ -529,7 +530,7 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
       | 'cover'
       | 'media'
       | 'gallery'
-      | { blockId: string; field: 'imageUrl' | 'beforeImageUrl' | 'afterImageUrl' }
+      | { blockId: string; field: 'imageUrl' | 'beforeImageUrl' | 'afterImageUrl' | 'ovProofUrl' }
       | { blockId: string; carouselAdd?: boolean }
       | string
   ) => {
@@ -607,7 +608,10 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
     }
   };
 
-  const handleUploadDocument = async (file: File, target: 'post' | string) => {
+  const handleUploadDocument = async (
+    file: File,
+    target: 'post' | { blockId: string; field: 'ovProofUrl'; labelField?: 'ovProofLabel' } | string
+  ) => {
     setError('');
     setUploadProgress(5);
     setUploadingInfo(`Subiendo documento ${file.name}...`);
@@ -617,6 +621,20 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
       if (target === 'post') {
         setMediaUrl(res.url);
         if (!documentTitle.trim()) setDocumentTitle(`${res.fileName} (${res.sizeLabel})`);
+      } else if (typeof target === 'object') {
+        setBlocks((prev) =>
+          prev.map((b) =>
+            b.id === target.blockId
+              ? {
+                  ...b,
+                  [target.field]: res.url,
+                  ...(target.labelField && !b[target.labelField]?.trim()
+                    ? { [target.labelField]: `${res.fileName} (${res.sizeLabel})` }
+                    : {}),
+                }
+              : b
+          )
+        );
       } else {
         setBlocks((prev) =>
           prev.map((b) =>
@@ -676,6 +694,18 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
         : {}),
       ...(bType === 'poll'
         ? { pollId: generateId('poll'), pollQuestion: '', pollOptions: ['De acuerdo', 'En desacuerdo'] }
+        : {}),
+      ...(bType === 'other_version'
+        ? {
+            ovVerdict: 'unconfirmed' as const,
+            ovSaid: '',
+            ovFound: '',
+            ovProofType: 'link' as const,
+            ovProofUrl: '',
+            ovProofLabel: '',
+            ovProofAlt: '',
+            ovResponse: '',
+          }
         : {}),
     };
     setBlocks((prev) => {
@@ -767,6 +797,9 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
       if (b.type === 'image' && b.imageUrl?.trim() && !b.imageAlt?.trim()) {
         missing.push(`Bloque #${idx + 1} (Imagen)`);
       }
+      if (b.type === 'other_version' && b.ovProofType === 'image' && b.ovProofUrl?.trim() && !b.ovProofAlt?.trim()) {
+        missing.push(`Bloque #${idx + 1} (Imagen de prueba en La otra versión)`);
+      }
       if (b.type === 'carousel') {
         (b.carouselItems || []).forEach((ci, cIdx) => {
           if (ci.url.trim() && !ci.alt.trim()) {
@@ -796,6 +829,12 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
           return {
             ...b,
             imageAlt: (b.imageCaption?.trim() || `${fallbackBase} – figura ${idx + 1}`).slice(0, 280),
+          };
+        }
+        if (b.type === 'other_version' && b.ovProofType === 'image' && b.ovProofUrl?.trim() && !b.ovProofAlt?.trim()) {
+          return {
+            ...b,
+            ovProofAlt: (b.ovProofLabel?.trim() || `${fallbackBase} – prueba documental ${idx + 1}`).slice(0, 280),
           };
         }
         if (b.type === 'carousel' && Array.isArray(b.carouselItems)) {
@@ -1596,7 +1635,7 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
                     >
                       <div className="w-10 h-10 rounded-full overflow-hidden bg-neutral-200 dark:bg-neutral-800 shrink-0">
                         <EditorialImage
-                          src={ident.avatarUrl || siteConfig.logoUrl}
+                          src={ident.avatarUrl || resolveBrandLogoUrl(siteConfig.logoUrl)}
                           alt={ident.name}
                           fallbackTitle={ident.name}
                           allowInDataSaver
@@ -2145,6 +2184,7 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
                 [
                   ['paragraph', 'Párrafo'],
                   ['heading', 'Subtítulo'],
+                  ['other_version', 'La otra versión'],
                   ['quote', 'Cita destacada'],
                   ['speaker_quote', 'Cita entrevista'],
                   ['callout', 'Recuadro'],
@@ -2168,9 +2208,13 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({ initialPost, onSaved, 
                   key={bType}
                   type="button"
                   onClick={() => addBlock(bType)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-neutral-300 dark:border-neutral-700 hover:border-black dark:hover:border-white text-xs font-display font-bold uppercase tracking-wider cursor-pointer"
+                  className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full border text-xs font-display font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+                    bType === 'other_version'
+                      ? 'border-[var(--editorial-primary)] bg-[var(--editorial-primary)]/10 text-[var(--editorial-primary)] hover:bg-[var(--editorial-primary)] hover:text-white'
+                      : 'border-neutral-300 dark:border-neutral-700 hover:border-black dark:hover:border-white'
+                  }`}
                 >
-                  <Plus className="w-3 h-3 text-[var(--editorial-primary)]" />
+                  <Plus className="w-3 h-3 shrink-0" />
                   <span>{label}</span>
                 </button>
               ))}

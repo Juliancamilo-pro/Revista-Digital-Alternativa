@@ -27,7 +27,7 @@ import { useAuth } from '../context/AuthContext';
 import { useDataSaver } from '../context/DataSaverContext';
 import { FontSizeScale, PaperTheme, useSite } from '../context/SiteContext';
 import { db } from '../lib/firebase';
-import { parseMediaUrlMeta, sanitizeExternalUrl } from '../lib/utils';
+import { resolveBrandLogoUrl } from '../lib/utils';
 import { EDITORIAL_CONTAINER_CLASS } from './ui/EditorialPrimitives';
 import { EDITORIAL_EASE, useEditorialMotionDisabled } from './ui/EditorialMotion';
 import { ChatRoom, DataSaverMode } from '../types/editorial';
@@ -145,8 +145,7 @@ export const Header: React.FC = () => {
 
   const ribbonCategories = categories.filter((c) => !c.parentId).slice(0, 5);
   const compactCategories = categories.filter((c) => !c.parentId).slice(0, 4);
-  const customLogo = parseMediaUrlMeta(sanitizeExternalUrl(siteConfig.logoUrl || '')).cleanUrl;
-  const logoSrc = customLogo || '/brand-mark.png';
+  const logoSrc = resolveBrandLogoUrl(siteConfig.logoUrl);
 
   const editionBadge = siteConfig.uiTexts?.headerEditionBadge || 'Edición del día';
   const editionNumber = siteConfig.uiTexts?.headerEditionNumber || 'N.º 042';
@@ -622,10 +621,10 @@ export const Header: React.FC = () => {
                   <img
                     src={logoSrc}
                     alt={siteConfig.siteName}
-                    width={36}
-                    height={36}
+                    width={38}
+                    height={38}
                     referrerPolicy="no-referrer"
-                    className="h-9 w-9 shrink-0 rounded-sm object-contain bg-white p-0.5 border border-[var(--editorial-border-strong)]"
+                    className="h-9 w-9 shrink-0 rounded-sm object-cover bg-white border border-[var(--editorial-border-strong)]"
                   />
                 </span>
                 <span className="font-display text-lg sm:text-xl font-extrabold uppercase tracking-tight leading-none text-[var(--editorial-ink)] truncate">
@@ -672,17 +671,17 @@ export const Header: React.FC = () => {
                   <img
                     src={logoSrc}
                     alt={siteConfig.siteName}
-                    width={42}
-                    height={42}
+                    width={46}
+                    height={46}
                     referrerPolicy="no-referrer"
-                    className="h-10 w-10 shrink-0 rounded-sm object-contain bg-white p-0.5 border border-[var(--editorial-border-strong)] group-hover:border-[var(--editorial-primary)] transition-colors"
+                    className="h-11 w-11 shrink-0 rounded-sm object-cover bg-white border border-[var(--editorial-border-strong)] group-hover:border-[var(--editorial-primary)] transition-colors shadow-xs"
                   />
                 </span>
                 <span className="font-display text-[2rem] xl:text-[2.35rem] font-extrabold uppercase tracking-tight leading-none text-[var(--editorial-ink)] group-hover:text-[var(--editorial-primary)] transition-colors whitespace-nowrap">
                   {siteConfig.siteName}
                 </span>
               </span>
-              <span className="mt-1.5 text-[10px] font-display font-bold uppercase tracking-[0.22em] text-[var(--editorial-muted)] max-w-[44ch] truncate">
+              <span className="mt-1.5 text-[10.5px] font-display font-bold uppercase tracking-[0.13em] leading-snug text-[var(--editorial-muted)] max-w-[34rem] xl:max-w-[44rem] text-balance">
                 {siteConfig.tagline || 'Periodismo independiente desde el Tolima para Colombia'}
               </span>
             </a>
@@ -888,10 +887,10 @@ export const Header: React.FC = () => {
             <img
               src={logoSrc}
               alt={siteConfig.siteName}
-              width={32}
-              height={32}
+              width={34}
+              height={34}
               referrerPolicy="no-referrer"
-              className="h-8 w-8 shrink-0 rounded-sm object-contain bg-white p-0.5 border border-[var(--editorial-border-strong)]"
+              className="h-8 w-8 shrink-0 rounded-sm object-cover bg-white border border-[var(--editorial-border-strong)]"
             />
             <span className="font-display text-base sm:text-lg font-extrabold uppercase tracking-tight leading-none text-[var(--editorial-ink)] group-hover:text-[var(--editorial-primary)] transition-colors truncate whitespace-nowrap">
               {siteConfig.siteName}

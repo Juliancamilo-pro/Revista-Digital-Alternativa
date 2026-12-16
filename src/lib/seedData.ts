@@ -98,7 +98,7 @@ export const DEFAULT_ADMIN_IDENTITIES: Record<'owner' | 'magazine', Omit<AdminPu
     roleTitle: 'Medio editorial independiente',
     outletType: 'medio',
     bio: '',
-    avatarUrl: '/brand-mark.png',
+    avatarUrl: '/assets/aistudio/Logo_Revista_Digital_Alternativa_0a0536d6.png',
     coverUrl: '',
     websiteUrl: '',
     socialTwitter: '',

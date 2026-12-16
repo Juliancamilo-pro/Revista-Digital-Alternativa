@@ -9,6 +9,7 @@ import {
   PostType,
 } from '../../types/editorial';
 import { EditorialImage } from '../EditorialImage';
+import { OtherVersionBlock } from '../editorial/OtherVersionBlock';
 import { SmartEmbedPlayer } from '../media/SmartEmbedPlayer';
 
 interface EditorPreviewProps {
@@ -283,6 +284,7 @@ export const EditorPreview: React.FC<EditorPreviewProps> = ({
                   </ul>
                 </div>
               )}
+              {b.type === 'other_version' && <OtherVersionBlock block={b} compact />}
               {b.type === 'divider' && <hr className="my-4 border-neutral-300 dark:border-neutral-700 w-1/3 mx-auto" />}
             </div>
           ))}

@@ -43,6 +43,7 @@ import {
   buildShareLinks,
   formatDateKey,
   generateId,
+  resolveBrandLogoUrl,
   getEmbedUrl,
   parseMediaUrlMeta,
   sanitizeExternalUrl,
@@ -540,11 +541,28 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
             b.type === 'speaker_quote' ||
             b.type === 'callout' ||
             b.type === 'context_box' ||
-            b.type === 'list'
+            b.type === 'list' ||
+            b.type === 'other_version'
         )
         .map((b) => {
           if (b.type === 'list') return (b.listItems || []).join('. ');
           if (b.type === 'callout' || b.type === 'context_box') return `${b.calloutTitle || ''}. ${b.text || ''}`;
+          if (b.type === 'other_version') {
+            const verdictSpeech =
+              b.ovVerdict === 'false'
+                ? 'Falsa'
+                : b.ovVerdict === 'true'
+                ? 'Cierta'
+                : 'Sin confirmar';
+            return [
+              `La otra versión. Calificación: ${verdictSpeech}`,
+              b.ovSaid ? `Lo que se dijo: ${b.ovSaid}` : '',
+              b.ovFound ? `Lo que encontramos: ${b.ovFound}` : '',
+              b.ovResponse ? `Respuesta del señalado: ${b.ovResponse}` : '',
+            ]
+              .filter(Boolean)
+              .join('. ');
+          }
           return b.text || '';
         }),
     ]
@@ -619,7 +637,7 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
     ? adminIdentity?.name || post.authorName
     : collabProfile?.name || post.authorName;
   const resolvedAuthorAvatar = isAdminIdentity
-    ? adminIdentity?.avatarUrl || post.authorAvatar || siteConfig.logoUrl
+    ? adminIdentity?.avatarUrl || post.authorAvatar || resolveBrandLogoUrl(siteConfig.logoUrl)
     : collabProfile?.showAvatar === true
     ? collabProfile.avatarUrl || post.authorAvatar
     : undefined;
@@ -1164,7 +1182,9 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
             quoteText={quoteShare.text || ''}
             quoteAuthor={quoteShare.author}
             articleTitle={post.title}
+            categoryName={post.categoryName}
             siteName={siteConfig.siteName}
+            logoUrl={resolveBrandLogoUrl(siteConfig.logoUrl)}
             primaryColor={siteConfig.primaryColor}
             onClose={() => setQuoteShare(null)}
           />

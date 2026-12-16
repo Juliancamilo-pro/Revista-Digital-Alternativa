@@ -17,6 +17,7 @@ import { ContentBlock, PollVote } from '../../types/editorial';
 import { EditorialImage } from '../EditorialImage';
 import type { LightboxSlide } from '../media/GalleryLightbox';
 import { SmartEmbedPlayer } from '../media/SmartEmbedPlayer';
+import { OtherVersionBlock } from '../editorial/OtherVersionBlock';
 
 /** Safe inline formatter for **bold**, *italic*, [label](https://...), and [n] */
 export function renderInlineText(raw: string): React.ReactNode {
@@ -744,6 +745,18 @@ export const ArticleBodyBlocks: React.FC<ArticleBodyBlocksProps> = ({
           }
           case 'poll':
             return <PollBlock key={block.id} block={block} postId={postId} />;
+          case 'other_version':
+            return (
+              <OtherVersionBlock
+                key={block.id}
+                block={block}
+                onImageClick={
+                  onImageClick
+                    ? (url, alt, caption) => onImageClick({ url, alt, caption })
+                    : undefined
+                }
+              />
+            );
           default:
             return null;
         }

@@ -10,7 +10,7 @@ import {
   isArticleAlertsSupported,
   requestArticleAlertsPermission,
 } from '../lib/notifications';
-import { downloadTextFile, generateId, generateRssXml, generateSitemapXml, sanitizeExternalUrl } from '../lib/utils';
+import { downloadTextFile, generateId, generateRssXml, generateSitemapXml, resolveBrandLogoUrl, sanitizeExternalUrl } from '../lib/utils';
 import { ThemeFooterBorder } from './themes/ThemeFooterBorder';
 import { EDITORIAL_CONTAINER_CLASS } from './ui/EditorialPrimitives';
 
@@ -120,13 +120,23 @@ export const Footer: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 pb-12 border-b border-neutral-800">
           {/* Colofón y manifiesto */}
           <div className="lg:col-span-4 space-y-4 text-center md:text-left">
-            <div className="space-y-2">
-              <p className="font-display text-[11px] font-bold uppercase tracking-[0.16em] text-amber-300">
-                {footerOriginLine}
-              </p>
-              <h2 className="font-display text-3xl sm:text-4xl font-extrabold uppercase tracking-tight text-white headline-balance leading-[0.98]">
-                {siteConfig.siteName}
-              </h2>
+            <div className="flex flex-col md:flex-row items-center md:items-start gap-3.5">
+              <img
+                src={resolveBrandLogoUrl(siteConfig.logoUrl)}
+                alt={siteConfig.siteName}
+                width={56}
+                height={56}
+                referrerPolicy="no-referrer"
+                className="w-14 h-14 rounded-sm object-cover bg-white border border-neutral-700 shrink-0 shadow-sm"
+              />
+              <div className="space-y-1.5 min-w-0">
+                <p className="font-display text-[11px] font-bold uppercase tracking-[0.16em] text-amber-300">
+                  {footerOriginLine}
+                </p>
+                <h2 className="font-display text-3xl sm:text-4xl font-extrabold uppercase tracking-tight text-white headline-balance leading-[0.98]">
+                  {siteConfig.siteName}
+                </h2>
+              </div>
             </div>
             <p className="text-sm text-neutral-300 leading-relaxed font-editorial max-w-[38ch] mx-auto md:mx-0">
               {footerAboutBlurb}

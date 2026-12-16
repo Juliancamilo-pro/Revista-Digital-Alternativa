@@ -539,7 +539,12 @@ export type ContentBlockType =
   | 'context_box'
   | 'speaker_quote'
   | 'carousel'
-  | 'poll';
+  | 'poll'
+  | 'other_version';
+
+export type OtherVersionVerdict = 'false' | 'unconfirmed' | 'true';
+
+export type OtherVersionProofType = 'link' | 'document' | 'image';
 
 export interface TimelineEntry {
   date: string;
@@ -620,6 +625,14 @@ export interface ContentBlock {
   pollId?: string;
   pollQuestion?: string;
   pollOptions?: string[];
+  ovVerdict?: OtherVersionVerdict;
+  ovSaid?: string;
+  ovFound?: string;
+  ovProofType?: OtherVersionProofType;
+  ovProofUrl?: string;
+  ovProofLabel?: string;
+  ovProofAlt?: string;
+  ovResponse?: string;
 }
 
 export interface Post {

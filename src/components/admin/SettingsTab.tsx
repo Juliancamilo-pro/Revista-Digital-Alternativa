@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ShieldCheck, Upload } from 'lucide-react';
 import { isAppCheckConfigured } from '../../lib/appCheck';
-import { sanitizeExternalUrl, uploadMediaAsset } from '../../lib/utils';
+import { resolveBrandLogoUrl, uploadMediaAsset } from '../../lib/utils';
 import { SiteConfig } from '../../types/editorial';
 import { EditorialButton, editorialInputClass } from '../ui/EditorialPrimitives';
 
@@ -125,19 +125,19 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               <div className="h-1.5 bg-[var(--editorial-primary)]" style={{ width: `${logoUploadProgress}%` }} />
             </div>
           )}
-          {sanitizeExternalUrl(cfgDraft.logoUrl) && (
-            <div className="flex items-center gap-2 pt-1">
-              <img
-                src={sanitizeExternalUrl(cfgDraft.logoUrl)}
-                alt="Vista previa del logo"
-                referrerPolicy="no-referrer"
-                className="w-10 h-10 rounded-xl object-cover border border-[var(--editorial-border)] bg-white p-0.5"
-              />
-              <span className="text-[11px] text-[var(--editorial-muted)]">
-                Se sincroniza automáticamente como favicon e ícono de app PWA.
-              </span>
-            </div>
-          )}
+          <div className="flex items-center gap-2.5 pt-1">
+            <img
+              src={resolveBrandLogoUrl(cfgDraft.logoUrl)}
+              alt="Vista previa del logo"
+              referrerPolicy="no-referrer"
+              className="w-11 h-11 rounded-sm object-cover border border-[var(--editorial-border)] bg-white shrink-0"
+            />
+            <span className="text-[11px] text-[var(--editorial-muted)]">
+              {cfgDraft.logoUrl?.trim()
+                ? 'Logo personalizado activo. Se sincroniza como favicon e ícono PWA.'
+                : 'Logo oficial activo. Déjalo vacío para mantener el logo oficial o sube uno nuevo.'}
+            </span>
+          </div>
         </div>
         <div>
           <label className="block font-display text-xs font-bold uppercase mb-1">Color primario</label>

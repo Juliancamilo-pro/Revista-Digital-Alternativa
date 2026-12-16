@@ -214,6 +214,9 @@ export function estimateReadTime(blocks: ContentBlock[], subtitle = ''): number 
   const words = [
     subtitle,
     ...blocks.map((b) => {
+      if (b.type === 'other_version') {
+        return `${b.ovSaid || ''} ${b.ovFound || ''} ${b.ovResponse || ''}`;
+      }
       if (b.text) return b.text;
       if (b.calloutTitle) return `${b.calloutTitle} ${b.text || ''}`;
       if (b.listItems) return b.listItems.join(' ');
@@ -755,6 +758,18 @@ export function getPostTypeLabel(type?: string): string {
   }
 }
 
+export const DEFAULT_BRAND_LOGO_URL =
+  '/assets/aistudio/Logo_Revista_Digital_Alternativa_0a0536d6.png';
+
+export function resolveBrandLogoUrl(logoUrl?: string): string {
+  const cleanRaw = sanitizeExternalUrl(logoUrl || '');
+  const clean = parseMediaUrlMeta(cleanRaw).cleanUrl;
+  if (!clean || clean === '/brand-mark.png' || clean === '/brand-logo.png') {
+    return DEFAULT_BRAND_LOGO_URL;
+  }
+  return clean;
+}
+
 let dynamicManifestObjectUrl: string | null = null;
 
 function renderLogoSquarePng(img: HTMLImageElement, size: number): Promise<string> {
@@ -768,9 +783,9 @@ function renderLogoSquarePng(img: HTMLImageElement, size: number): Promise<strin
         resolve('');
         return;
       }
-      ctx.fillStyle = '#111111';
+      ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(0, 0, size, size);
-      const scale = Math.min(size / img.naturalWidth, size / img.naturalHeight) * 0.86;
+      const scale = Math.min(size / img.naturalWidth, size / img.naturalHeight);
       const w = img.naturalWidth * scale;
       const h = img.naturalHeight * scale;
       ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
@@ -792,7 +807,7 @@ export function updateDynamicAppIcons(
   const faviconEl = document.querySelector('link[rel="icon"]') as HTMLLinkElement | null;
   const appleIconEl = document.querySelector('link[rel="apple-touch-icon"]') as HTMLLinkElement | null;
 
-  if (!clean) {
+  if (!clean || clean === '/brand-mark.png' || clean === '/brand-logo.png') {
     if (faviconEl) {
       faviconEl.type = 'image/png';
       faviconEl.href = '/favicon.png';

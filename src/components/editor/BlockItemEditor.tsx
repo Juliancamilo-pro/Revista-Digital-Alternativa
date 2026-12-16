@@ -1,8 +1,23 @@
-import React from 'react';
-import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Crop, GripVertical, Trash2 } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  CheckCircle2,
+  Crop,
+  Eye,
+  FileText,
+  GripVertical,
+  HelpCircle,
+  Image as ImageIcon,
+  Link2,
+  PenLine,
+  Trash2,
+} from 'lucide-react';
 import { inspectMediaUrl } from '../../lib/mediaEmbeds';
 import { generateId, parseMediaUrlMeta } from '../../lib/utils';
-import { ContentBlock } from '../../types/editorial';
+import { ContentBlock, OtherVersionProofType, OtherVersionVerdict } from '../../types/editorial';
+import { OtherVersionBlock } from '../editorial/OtherVersionBlock';
 import { SmartEmbedPlayer } from '../media/SmartEmbedPlayer';
 
 interface BlockItemEditorProps {
@@ -20,11 +35,14 @@ interface BlockItemEditorProps {
   onUploadAsset: (
     file: File,
     target:
-      | { blockId: string; field: 'imageUrl' | 'beforeImageUrl' | 'afterImageUrl' }
+      | { blockId: string; field: 'imageUrl' | 'beforeImageUrl' | 'afterImageUrl' | 'ovProofUrl' }
       | { blockId: string; carouselAdd?: boolean }
       | string
   ) => void;
-  onUploadDocument: (file: File, target: string) => void;
+  onUploadDocument: (
+    file: File,
+    target: { blockId: string; field: 'ovProofUrl'; labelField?: 'ovProofLabel' } | string
+  ) => void;
   onRequestCropBlockImage: (blockId: string, srcUrl: string) => void;
 }
 
@@ -44,6 +62,8 @@ export const BlockItemEditor: React.FC<BlockItemEditorProps> = ({
   onUploadDocument,
   onRequestCropBlockImage,
 }) => {
+  const [showOtherVersionPreview, setShowOtherVersionPreview] = useState(false);
+
   const socialInspection =
     block.type === 'social_embed' && block.embedUrl?.trim()
       ? inspectMediaUrl(block.embedUrl.trim(), 'social')
@@ -105,6 +125,7 @@ export const BlockItemEditor: React.FC<BlockItemEditorProps> = ({
             {block.type === 'divider' && 'Separador'}
             {block.type === 'social_embed' && 'Incrustación social / video'}
             {block.type === 'poll' && 'Encuesta lectora'}
+            {block.type === 'other_version' && 'La otra versión'}
           </span>
         </span>
         <div className="flex items-center gap-1">
@@ -1234,6 +1255,277 @@ export const BlockItemEditor: React.FC<BlockItemEditorProps> = ({
             >
               + Añadir opción (máx. 6)
             </button>
+          )}
+        </div>
+      )}
+
+      {block.type === 'other_version' && (
+        <div className="space-y-3.5 pt-1">
+          {/* Selector de calificación / veredicto */}
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-display text-[11px] font-bold uppercase tracking-wider text-neutral-600 dark:text-neutral-400">
+                Calificación editorial
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowOtherVersionPreview((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#111111] font-display text-[11px] font-bold uppercase tracking-wider hover:border-[var(--editorial-primary)] cursor-pointer"
+              >
+                <Eye className="w-3.5 h-3.5 text-[var(--editorial-primary)]" />
+                <span>{showOtherVersionPreview ? 'Ocultar vista previa' : 'Ver sello visual'}</span>
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {(
+                [
+                  {
+                    value: 'false' as OtherVersionVerdict,
+                    label: 'Falsa',
+                    hint: 'Aplica tachado con lápiz rojo',
+                    icon: PenLine,
+                    activeClass:
+                      'border-[var(--editorial-primary)] bg-[var(--editorial-primary)]/10 text-[var(--editorial-primary)] dark:text-[#FCA5A5]',
+                  },
+                  {
+                    value: 'unconfirmed' as OtherVersionVerdict,
+                    label: 'Sin confirmar',
+                    hint: 'Sin tachado',
+                    icon: HelpCircle,
+                    activeClass:
+                      'border-amber-600 bg-amber-500/10 text-amber-900 dark:text-amber-300',
+                  },
+                  {
+                    value: 'true' as OtherVersionVerdict,
+                    label: 'Cierta',
+                    hint: 'Sin tachado',
+                    icon: CheckCircle2,
+                    activeClass:
+                      'border-emerald-600 bg-emerald-600/10 text-emerald-900 dark:text-emerald-300',
+                  },
+                ] as const
+              ).map((opt) => {
+                const Icon = opt.icon;
+                const active = (block.ovVerdict || 'unconfirmed') === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() =>
+                      setBlocks((prev) =>
+                        prev.map((b, i) => (i === index ? { ...b, ovVerdict: opt.value } : b))
+                      )
+                    }
+                    className={`text-left px-3 py-2 rounded-lg border transition-colors cursor-pointer ${
+                      active
+                        ? opt.activeClass
+                        : 'border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#111111] text-neutral-700 dark:text-neutral-300 hover:border-neutral-500'
+                    }`}
+                  >
+                    <span className="flex items-center gap-1.5 font-display text-xs font-extrabold uppercase tracking-wider">
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{opt.label}</span>
+                    </span>
+                    <span className="block text-[11px] opacity-80 mt-0.5">{opt.hint}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 1. Lo que se dijo & 2. Lo que encontramos */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="block font-display text-[11px] font-bold uppercase tracking-wider text-neutral-600 dark:text-neutral-400">
+                1. Lo que se dijo
+              </label>
+              <textarea
+                rows={4}
+                maxLength={1200}
+                value={block.ovSaid || ''}
+                onChange={(e) =>
+                  setBlocks((prev) =>
+                    prev.map((b, i) => (i === index ? { ...b, ovSaid: e.target.value } : b))
+                  )
+                }
+                placeholder="EJEMPLO: Declaración oficial o afirmación pública que se contrasta (texto de ejemplo, no publicar)."
+                className="w-full p-2.5 rounded-lg bg-white dark:bg-[#111111] border border-neutral-300 dark:border-neutral-700 text-xs leading-relaxed"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="block font-display text-[11px] font-bold uppercase tracking-wider text-[var(--editorial-primary)]">
+                2. Lo que encontramos
+              </label>
+              <textarea
+                rows={4}
+                maxLength={1600}
+                value={block.ovFound || ''}
+                onChange={(e) =>
+                  setBlocks((prev) =>
+                    prev.map((b, i) => (i === index ? { ...b, ovFound: e.target.value } : b))
+                  )
+                }
+                placeholder="EJEMPLO: Dato verificado con documentos públicos, contratos o reportería en terreno (texto de ejemplo, no publicar)."
+                className="w-full p-2.5 rounded-lg bg-white dark:bg-[#111111] border border-neutral-300 dark:border-neutral-700 text-xs leading-relaxed"
+              />
+            </div>
+          </div>
+
+          {/* 3. La prueba (enlace, documento o imagen) */}
+          <div className="rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#111111] p-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-display text-[11px] font-bold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">
+                3. La prueba (enlace, documento o imagen)
+              </span>
+              <div className="inline-flex rounded-md border border-neutral-300 dark:border-neutral-700 overflow-hidden">
+                {(
+                  [
+                    ['link', 'Enlace', Link2],
+                    ['document', 'Documento', FileText],
+                    ['image', 'Imagen', ImageIcon],
+                  ] as const
+                ).map(([pType, pLabel, PIcon]) => {
+                  const active = (block.ovProofType || 'link') === pType;
+                  return (
+                    <button
+                      key={pType}
+                      type="button"
+                      onClick={() =>
+                        setBlocks((prev) =>
+                          prev.map((b, i) =>
+                            i === index ? { ...b, ovProofType: pType as OtherVersionProofType } : b
+                          )
+                        )
+                      }
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-display font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-[var(--editorial-primary)] text-white'
+                          : 'bg-transparent text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800'
+                      }`}
+                    >
+                      <PIcon className="w-3 h-3 shrink-0" />
+                      <span>{pLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2 items-center">
+              <input
+                type="url"
+                maxLength={600}
+                value={block.ovProofUrl || ''}
+                onChange={(e) =>
+                  setBlocks((prev) =>
+                    prev.map((b, i) => (i === index ? { ...b, ovProofUrl: e.target.value } : b))
+                  )
+                }
+                placeholder={
+                  block.ovProofType === 'image'
+                    ? 'URL de la imagen de respaldo o súbela con el botón...'
+                    : block.ovProofType === 'document'
+                    ? 'URL del documento PDF/anexo o súbelo con el botón...'
+                    : 'https://... (enlace a fuente oficial, SECOP, acta o registro)'
+                }
+                className="flex-1 min-w-[200px] px-2.5 py-1.5 rounded-lg bg-[#F8F6F1] dark:bg-[#1A1A1A] border border-neutral-300 dark:border-neutral-700 text-xs"
+              />
+              {block.ovProofType === 'image' && (
+                <label className="px-3 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-[#F8F6F1] dark:bg-[#1A1A1A] hover:border-[var(--editorial-primary)] text-[11px] font-display font-bold uppercase tracking-wider cursor-pointer shrink-0">
+                  Subir imagen
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) onUploadAsset(file, { blockId: block.id, field: 'ovProofUrl' });
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+              )}
+              {block.ovProofType === 'document' && (
+                <label className="px-3 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-[#F8F6F1] dark:bg-[#1A1A1A] hover:border-[var(--editorial-primary)] text-[11px] font-display font-bold uppercase tracking-wider cursor-pointer shrink-0">
+                  Subir documento
+                  <input
+                    type="file"
+                    accept=".pdf,.doc,.docx,application/pdf"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        onUploadDocument(file, {
+                          blockId: block.id,
+                          field: 'ovProofUrl',
+                          labelField: 'ovProofLabel',
+                        });
+                      }
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input
+                type="text"
+                maxLength={220}
+                value={block.ovProofLabel || ''}
+                onChange={(e) =>
+                  setBlocks((prev) =>
+                    prev.map((b, i) => (i === index ? { ...b, ovProofLabel: e.target.value } : b))
+                  )
+                }
+                placeholder="EJEMPLO: Nombre del documento, folio o descripción de la prueba"
+                className="px-2.5 py-1.5 rounded-lg bg-[#F8F6F1] dark:bg-[#1A1A1A] border border-neutral-300 dark:border-neutral-700 text-xs"
+              />
+              {block.ovProofType === 'image' && (
+                <input
+                  type="text"
+                  maxLength={280}
+                  value={block.ovProofAlt || ''}
+                  onChange={(e) =>
+                    setBlocks((prev) =>
+                      prev.map((b, i) => (i === index ? { ...b, ovProofAlt: e.target.value } : b))
+                    )
+                  }
+                  placeholder="Texto alternativo (alt) de la imagen de prueba"
+                  className={`px-2.5 py-1.5 rounded-lg bg-[#F8F6F1] dark:bg-[#1A1A1A] border text-xs ${
+                    block.ovProofUrl?.trim() && !block.ovProofAlt?.trim()
+                      ? 'border-amber-500'
+                      : 'border-neutral-300 dark:border-neutral-700'
+                  }`}
+                />
+              )}
+            </div>
+          </div>
+
+          {/* 4. Respuesta del señalado */}
+          <div className="space-y-1">
+            <label className="block font-display text-[11px] font-bold uppercase tracking-wider text-neutral-600 dark:text-neutral-400">
+              4. Respuesta del señalado
+            </label>
+            <textarea
+              rows={2}
+              maxLength={1200}
+              value={block.ovResponse || ''}
+              onChange={(e) =>
+                setBlocks((prev) =>
+                  prev.map((b, i) => (i === index ? { ...b, ovResponse: e.target.value } : b))
+                )
+              }
+              placeholder="EJEMPLO: Respuesta recibida o constancia de la fecha en que se enviaron preguntas (texto de ejemplo, no publicar)."
+              className="w-full p-2.5 rounded-lg bg-white dark:bg-[#111111] border border-neutral-300 dark:border-neutral-700 text-xs leading-relaxed"
+            />
+          </div>
+
+          {showOtherVersionPreview && (
+            <div className="pt-1">
+              <OtherVersionBlock block={block} compact />
+            </div>
           )}
         </div>
       )}

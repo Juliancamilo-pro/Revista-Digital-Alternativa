@@ -17,7 +17,7 @@ import { EDITORIAL_EASE } from './ui/EditorialMotion';
 import { useAuth } from '../context/AuthContext';
 import { useDataSaver } from '../context/DataSaverContext';
 import { useSite } from '../context/SiteContext';
-import { parseMediaUrlMeta, sanitizeExternalUrl } from '../lib/utils';
+import { resolveBrandLogoUrl } from '../lib/utils';
 import { TricolorHairline } from './TolimaAccents';
 import {
   EditorialButton,
@@ -122,8 +122,7 @@ export const AuthModal: React.FC = () => {
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
-  const customLogo = parseMediaUrlMeta(sanitizeExternalUrl(siteConfig.logoUrl || '')).cleanUrl;
-  const logoSrc = customLogo || '/brand-mark.png';
+  const logoSrc = resolveBrandLogoUrl(siteConfig.logoUrl);
 
   const passwordStrength = useMemo(() => evaluatePasswordStrength(password), [password]);
 
@@ -224,10 +223,10 @@ export const AuthModal: React.FC = () => {
                 <img
                   src={logoSrc}
                   alt={siteConfig.siteName}
-                  width={42}
-                  height={42}
+                  width={46}
+                  height={46}
                   referrerPolicy="no-referrer"
-                  className="w-10 h-10 rounded-lg object-contain bg-white p-0.5 shrink-0"
+                  className="w-11 h-11 rounded-sm object-cover bg-white border border-white/25 shrink-0 shadow-sm"
                 />
                 <div className="min-w-0">
                   <p className="font-display text-[11px] font-bold uppercase tracking-[0.16em] text-[#FCA5A5]">
@@ -285,10 +284,10 @@ export const AuthModal: React.FC = () => {
                 <img
                   src={logoSrc}
                   alt={siteConfig.siteName}
-                  width={28}
-                  height={28}
+                  width={32}
+                  height={32}
                   referrerPolicy="no-referrer"
-                  className="w-7 h-7 rounded-md object-contain bg-white p-0.5 border border-[var(--editorial-border)] shrink-0"
+                  className="w-8 h-8 rounded-sm object-cover bg-white border border-[var(--editorial-border)] shrink-0"
                 />
                 <span className="font-display text-sm font-extrabold uppercase tracking-tight truncate">
                   {siteConfig.siteName}

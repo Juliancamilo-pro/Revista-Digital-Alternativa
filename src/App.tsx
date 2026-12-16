@@ -12,6 +12,7 @@ import { MiniAudioPlayer } from './components/MiniAudioPlayer';
 import { MobileBottomBar } from './components/MobileBottomBar';
 import { OfflineIndicator } from './components/PWAInstallButton';
 import { ScrollToTopButton } from './components/ScrollToTopButton';
+import { RedPencilCorrectionCue, RedPencilStrike } from './components/editorial/OtherVersionBlock';
 import { ThemeGreetingBanner } from './components/themes/ThemeGreetingBanner';
 import { ThemeParticleCanvas } from './components/themes/ThemeParticleCanvas';
 import { ThemePreviewFloatingBar } from './components/themes/ThemePreviewFloatingBar';
@@ -66,15 +67,33 @@ const EditorialNotFoundView: React.FC = () => {
 
   return (
     <main className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-20 space-y-12 animate-fade-up">
-      <section className="text-center space-y-5 max-w-2xl mx-auto">
+      <section className="text-center space-y-6 max-w-3xl mx-auto">
         <p className="font-display text-xs font-bold uppercase tracking-[0.18em] text-[var(--editorial-primary)]">
           Archivo de la edición · Error 404
         </p>
-        <h1 className="font-display text-4xl sm:text-6xl font-extrabold uppercase tracking-tight headline-balance">
-          Página no encontrada
-        </h1>
-        <p className="font-editorial text-base sm:text-lg text-[var(--editorial-muted)] leading-relaxed">
-          La ruta solicitada no corresponde a ninguna sección o entrega publicada en la edición actual de la revista.
+
+        {/* Sello exclusivo de corrección de editor con lápiz rojo (solo aquí y en el bloque "La otra versión") */}
+        <div className="border-y border-[var(--editorial-border-strong)] bg-[var(--editorial-surface)] px-5 sm:px-8 py-6 sm:py-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 items-center text-left md:divide-x md:divide-[var(--editorial-border)]">
+            <div className="space-y-1.5">
+              <p className="font-display text-[10px] font-extrabold uppercase tracking-[0.16em] text-[var(--editorial-muted)]">
+                Ruta solicitada
+              </p>
+              <p className="font-display text-2xl sm:text-3xl font-extrabold uppercase tracking-tight leading-tight">
+                <RedPencilStrike variant="singleline">Esta página está aquí</RedPencilStrike>
+              </p>
+            </div>
+            <div className="md:pl-8 space-y-2">
+              <RedPencilCorrectionCue label="Nota de redacción · 404" />
+              <h1 className="font-display text-2xl sm:text-3xl font-extrabold uppercase tracking-tight leading-tight text-[var(--editorial-ink)]">
+                No aparece en el archivo actual
+              </h1>
+            </div>
+          </div>
+        </div>
+
+        <p className="font-editorial text-base sm:text-lg text-[var(--editorial-muted)] leading-relaxed max-w-2xl mx-auto">
+          La dirección que buscas no corresponde a ninguna sección o entrega publicada en esta edición. Puedes volver a portada o consultar el archivo desde el buscador.
         </p>
         <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
           <button
