@@ -386,7 +386,7 @@
     },
     "Series": {
       "title": "Series",
-      "description": "Special thematic dossiers, podcasts playlists, and investigative series.",
+      "description": "Special thematic dossiers, investigative series, and Phase 2 Expedientes abiertos with timeline, documents, and unanswered-days tracking.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 128 },
@@ -395,6 +395,12 @@
         "description": { "type": "string", "maxLength": 1200 },
         "coverImage": { "type": "string", "maxLength": 400000 },
         "featured": { "type": "boolean" },
+        "caseStatus": { "type": "string", "enum": ["open", "answered", "closed"] },
+        "subjectEntity": { "type": "string", "maxLength": 160 },
+        "questionsSentAt": { "type": "string", "maxLength": 32 },
+        "responseReceivedAt": { "type": "string", "maxLength": 32 },
+        "timeline": { "type": "array" },
+        "documents": { "type": "array" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -722,6 +728,52 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "postId", "pollId", "optionId", "createdAt"]
+    },
+    "TerritoryVoice": {
+      "title": "TerritoryVoice",
+      "description": "Phase 3 Voces del territorio citizen testimony in text or audio from Tolima municipalities, moderated strictly by admin prior to publication.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "municipality": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "subregion": { "type": "string", "maxLength": 80 },
+        "format": { "type": "string", "enum": ["text", "audio"] },
+        "title": { "type": "string", "maxLength": 120 },
+        "bodyText": { "type": "string", "maxLength": 2400 },
+        "audioUrl": { "type": "string", "maxLength": 400000 },
+        "audioDurationSec": { "type": "number" },
+        "publishName": { "type": "boolean" },
+        "authorName": { "type": "string", "maxLength": 100 },
+        "consentAccepted": { "type": "boolean" },
+        "withdrawalCode": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "withdrawn"] },
+        "reviewedByUid": { "type": "string", "maxLength": 128 },
+        "reviewedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "municipality", "format", "publishName", "authorName", "consentAccepted", "withdrawalCode", "status", "createdAt"]
+    },
+    "WeeklyEdition": {
+      "title": "WeeklyEdition",
+      "description": "Phase 4 Portada de la semana numbered edition with auto-generated typographic cover and archive.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "editionNumber": { "type": "number" },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "headline": { "type": "string", "minLength": 4, "maxLength": 180 },
+        "subheadline": { "type": "string", "maxLength": 280 },
+        "dateLabel": { "type": "string", "maxLength": 80 },
+        "publishedDate": { "type": "string", "maxLength": 32 },
+        "themeStyle": { "type": "string", "enum": ["ink", "paper", "crimson"] },
+        "featuredPostId": { "type": "string", "maxLength": 128 },
+        "postIds": { "type": "array" },
+        "editorNote": { "type": "string", "maxLength": 1200 },
+        "status": { "type": "string", "enum": ["draft", "published"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "editionNumber", "slug", "headline", "dateLabel", "publishedDate", "themeStyle", "postIds", "status", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -840,6 +892,14 @@
     "/post_polls/{pollId}/votes/{voteId}": {
       "schema": { "$ref": "#/entities/PollVote" },
       "description": "Public reader votes on embedded article polls."
+    },
+    "/territory_voices/{voiceId}": {
+      "schema": { "$ref": "#/entities/TerritoryVoice" },
+      "description": "Moderated citizen testimonies in text or audio from Flandes and the 47 Tolima municipalities."
+    },
+    "/weekly_editions/{editionId}": {
+      "schema": { "$ref": "#/entities/WeeklyEdition" },
+      "description": "Numbered weekly editions with auto-generated typographic covers."
     }
   }
 }

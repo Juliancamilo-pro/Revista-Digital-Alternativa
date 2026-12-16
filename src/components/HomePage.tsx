@@ -5,9 +5,11 @@ import {
   Camera,
   CheckCheck,
   Clock,
+  FolderOpen,
   Headphones,
   Lock,
   MapPin,
+  Mic,
   Newspaper,
   Pause,
   Play,
@@ -34,12 +36,14 @@ import {
   sanitizeExternalUrl,
 } from '../lib/utils';
 import { HomepageSectionConfig, Post, PostType } from '../types/editorial';
+import { computeDaysWithoutResponse, formatIsoDateEs } from '../lib/tolimaData';
 import { ArticleCard } from './ArticleCard';
 import { EditorialImage } from './EditorialImage';
 import { EditorialHomeSkeleton } from './EditorialSkeletons';
 import { PersonalFeedSection } from './PersonalFeedSection';
 import { TolimaColombiaMap, matchesPostRegion } from './TolimaColombiaMap';
 import { TricolorHairline } from './TolimaAccents';
+import { TypographicCover } from './editorial/TypographicCover';
 import { ThemeCornerOrnaments, ThemeHeadingIcon } from './themes/ThemeOrnaments';
 import { ThemeSectionDivider } from './themes/ThemeSectionDivider';
 import {
@@ -68,6 +72,7 @@ export const HomePage: React.FC = () => {
     loadMorePublishedPosts,
     categories,
     seriesList,
+    weeklyEditions,
     collaborators,
     adminIdentities,
     isAuthorVerified,
@@ -295,7 +300,7 @@ export const HomePage: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
             <div className="lg:col-span-7 px-6 py-12 sm:px-12 sm:py-16 space-y-6 flex flex-col justify-center">
               <p className="font-display text-xs font-bold uppercase tracking-[0.16em] text-[#FCA5A5]">
-                Edición en preparación · Hecho en el Tolima, para Colombia
+                Edición en preparación · Desde Flandes, Tolima, para Colombia
               </p>
               <h1 className="font-display text-4xl sm:text-6xl font-extrabold uppercase tracking-tight leading-[0.96] headline-balance text-white">
                 Muy pronto: nueva edición digital
@@ -310,33 +315,33 @@ export const HomePage: React.FC = () => {
               )}
               <div className="pt-2 flex flex-wrap items-center gap-3">
                 <EditorialButton size="lg" onClick={() => navigate('/tolima')}>
-                  <span>Especial Tolima</span>
+                  <span>Flandes y Tolima · Voces</span>
                   <ArrowRight className="w-4 h-4" />
                 </EditorialButton>
                 <EditorialButton
                   size="lg"
                   variant="secondary"
-                  onClick={() => navigate('/como-trabajamos')}
+                  onClick={() => navigate('/expedientes')}
                   className="!bg-transparent !text-white !border-white/35 hover:!bg-white hover:!text-[#111111]"
                 >
-                  <span>Cómo trabajamos</span>
+                  <span>Expedientes abiertos</span>
                 </EditorialButton>
                 <EditorialButton
                   size="lg"
                   variant="secondary"
-                  onClick={() => navigate('/unete')}
+                  onClick={() => navigate('/ediciones')}
                   className="!bg-transparent !text-white !border-white/35 hover:!bg-white hover:!text-[#111111]"
                 >
-                  <span>{joinBannerCta}</span>
+                  <span>Ediciones</span>
                 </EditorialButton>
               </div>
             </div>
             <div className="lg:col-span-5 relative min-h-[240px] lg:min-h-full bg-neutral-900 border-t lg:border-t-0 lg:border-l border-white/10 overflow-hidden">
               <EditorialImage
                 src="/src/assets/images/tolima_andean_horizon_1797036772275.jpg"
-                alt="Horizonte andino del Tolima en la Cordillera Central"
+                alt="Horizonte del Tolima entre Flandes y la Cordillera Central"
                 fallbackTitle={siteConfig.siteName}
-                fallbackCategory="Edición en preparación"
+                fallbackCategory="Flandes, Tolima"
                 width={880}
                 height={540}
                 priority
@@ -344,7 +349,7 @@ export const HomePage: React.FC = () => {
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent pointer-events-none" />
               <p className="absolute bottom-4 left-4 right-4 font-display text-[11px] font-bold uppercase tracking-widest text-white/90">
-                Periodismo independiente desde Ibagué para toda Colombia
+                Periodismo independiente desde Flandes, Tolima, para toda Colombia
               </p>
             </div>
           </div>
@@ -1483,19 +1488,19 @@ export const HomePage: React.FC = () => {
                     <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
                       <div className="space-y-2 max-w-2xl">
                         <p className="font-display text-xs font-bold uppercase tracking-[0.14em] text-[var(--editorial-primary)]">
-                          Identidad regional · Hecho en el Tolima, para Colombia
+                          Identidad territorial · Desde Flandes, Tolima, para Colombia
                         </p>
                         <h2 className="font-display text-2xl sm:text-3xl font-extrabold uppercase tracking-tight flex items-center gap-2 text-[var(--editorial-ink)]">
                           <ThemeHeadingIcon />
-                          <span>Tolima, Capital Musical de Colombia</span>
+                          <span>Flandes y el Tolima: territorio y memoria</span>
                         </h2>
                         <p className="font-editorial text-sm sm:text-base text-[var(--editorial-muted)] leading-relaxed">
-                          Territorio, cultura, memoria sonora, opinión pública y formatos multimedia desde el corazón andino del país.
+                          Cobertura con pruebas, testimonios de los 47 municipios y memoria sonora desde Flandes a orillas del río Magdalena hacia todo el país.
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         <EditorialButton variant="primary" size="md" onClick={() => navigate('/tolima')}>
-                          <span>Especial Tolima</span>
+                          <span>Voces del territorio</span>
                           <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                         </EditorialButton>
                         {(
@@ -1696,6 +1701,192 @@ export const HomePage: React.FC = () => {
                 )}
               </AnimatePresence>
               {renderSection(sec)}
+
+              {/* Protagonismo editorial en portada: Expedientes abiertos, Voces del territorio y Portada de la semana */}
+              <EditorialEditionReveal className="space-y-6 editorial-rule-top pt-8">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                  {/* Expedientes abiertos */}
+                  <section
+                    aria-label="Expedientes abiertos"
+                    className="lg:col-span-7 rounded-md editorial-double-rule-crimson border border-[var(--editorial-border-strong)] bg-[var(--editorial-surface)] p-5 sm:p-6 flex flex-col justify-between gap-5"
+                  >
+                    <div className="space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--editorial-border)] pb-3">
+                        <div>
+                          <p className="font-display text-[11px] font-extrabold uppercase tracking-[0.16em] text-[var(--editorial-primary)] flex items-center gap-1.5">
+                            <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Seguimiento documentado · La otra versión</span>
+                          </p>
+                          <h2 className="font-display text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-[var(--editorial-ink)]">
+                            Expedientes abiertos
+                          </h2>
+                        </div>
+                        <EditorialButton
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => navigate('/expedientes')}
+                        >
+                          <span>Todos los casos</span>
+                          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        </EditorialButton>
+                      </div>
+
+                      {seriesList.length > 0 ? (
+                        <div className="divide-y divide-[var(--editorial-border)]">
+                          {seriesList.slice(0, 3).map((exp) => {
+                            const wait = computeDaysWithoutResponse(
+                              exp.questionsSentAt,
+                              exp.responseReceivedAt
+                            );
+                            const statusLabel =
+                              exp.caseStatus === 'answered'
+                                ? 'Respondido'
+                                : exp.caseStatus === 'closed'
+                                ? 'Cerrado'
+                                : 'Abierto';
+                            return (
+                              <a
+                                key={exp.id}
+                                href={`/expediente/${exp.slug}`}
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  navigate(`/expediente/${exp.slug}`);
+                                }}
+                                className="py-3.5 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 group block"
+                              >
+                                <div className="space-y-1 min-w-0">
+                                  <div className="flex flex-wrap items-center gap-2 text-[10.5px] font-display font-bold uppercase tracking-wider">
+                                    <span className="text-[var(--editorial-primary)]">{statusLabel}</span>
+                                    {exp.subjectEntity && (
+                                      <>
+                                        <span aria-hidden="true" className="text-[var(--editorial-muted)]">·</span>
+                                        <span className="text-[var(--editorial-muted)] truncate">
+                                          {exp.subjectEntity}
+                                        </span>
+                                      </>
+                                    )}
+                                  </div>
+                                  <h3 className="font-display text-lg font-extrabold leading-snug text-[var(--editorial-ink)] group-hover:text-[var(--editorial-primary)] transition-colors">
+                                    {exp.title}
+                                  </h3>
+                                </div>
+                                {wait.active && (
+                                  <span
+                                    className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm font-tabular text-xs font-extrabold uppercase tracking-wider border ${
+                                      wait.stopped
+                                        ? 'border-emerald-600/35 bg-emerald-600/10 text-emerald-700 dark:text-emerald-300'
+                                        : 'border-[var(--editorial-primary)]/40 bg-[var(--editorial-primary)]/10 text-[var(--editorial-primary)]'
+                                    }`}
+                                  >
+                                    <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+                                    <span>
+                                      {wait.stopped
+                                        ? `Respondió en ${wait.days}d`
+                                        : `${wait.days} días sin respuesta`}
+                                    </span>
+                                  </span>
+                                )}
+                              </a>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <p className="font-editorial text-sm text-[var(--editorial-muted)] leading-relaxed">
+                          Cada expediente reúne línea de tiempo, documentos públicos, artículos relacionados y el contador en vivo de «Días sin respuesta» frente a las entidades consultadas.
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="pt-3 border-t border-[var(--editorial-border)] flex flex-wrap items-center justify-between gap-3">
+                      <span className="text-xs font-editorial text-[var(--editorial-muted)]">
+                        Periodismo independiente con pruebas desde Flandes, Tolima.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => navigate('/expedientes')}
+                        className="inline-flex items-center gap-1.5 font-display text-xs font-extrabold uppercase tracking-wider text-[var(--editorial-primary)] hover:underline cursor-pointer"
+                      >
+                        <span>Abrir archivo de expedientes</span>
+                        <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </section>
+
+                  {/* Columna derecha: Portada de la semana (si existe) + Voces del territorio */}
+                  <div className="lg:col-span-5 flex flex-col gap-5">
+                    {weeklyEditions[0] ? (
+                      <a
+                        href={`/edicion/${weeklyEditions[0].slug}`}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigate(`/edicion/${weeklyEditions[0].slug}`);
+                        }}
+                        className="group rounded-md overflow-hidden border border-[var(--editorial-border-strong)] hover:border-[var(--editorial-primary)] transition-colors flex flex-col flex-1"
+                      >
+                        <TypographicCover
+                          variant="edition"
+                          compact
+                          editionNumber={weeklyEditions[0].editionNumber}
+                          kicker="Portada de la semana"
+                          headline={weeklyEditions[0].headline}
+                          dateLabel={
+                            weeklyEditions[0].dateLabel ||
+                            formatIsoDateEs(weeklyEditions[0].publishedDate)
+                          }
+                          siteName={siteConfig.siteName}
+                          logoUrl={siteConfig.logoUrl}
+                          themeStyle={weeklyEditions[0].themeStyle || 'ink'}
+                          className="min-h-[210px] flex-1"
+                        />
+                        <div className="px-4 py-2.5 bg-[var(--editorial-surface)] border-t border-[var(--editorial-border)] flex items-center justify-between text-xs font-display font-bold uppercase tracking-wider">
+                          <span className="text-[var(--editorial-ink)] group-hover:text-[var(--editorial-primary)] transition-colors">
+                            Abrir edición N.º {String(weeklyEditions[0].editionNumber).padStart(3, '0')} y archivo
+                          </span>
+                          <ArrowRight className="w-3.5 h-3.5 text-[var(--editorial-primary)]" aria-hidden="true" />
+                        </div>
+                      </a>
+                    ) : null}
+
+                    <section
+                      aria-label="Voces del territorio"
+                      className="rounded-md border border-[var(--editorial-border-strong)] bg-[#111112] text-[#F4F1EA] p-5 sm:p-6 space-y-3 tolima-weave-bg flex flex-col justify-between flex-1"
+                    >
+                      <div className="space-y-2">
+                        <p className="font-display text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#FACC15] flex items-center gap-1.5">
+                          <Mic className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Flandes y los 47 municipios del Tolima</span>
+                        </p>
+                        <h2 className="font-display text-2xl font-extrabold uppercase tracking-tight text-white leading-tight">
+                          Voces del territorio
+                        </h2>
+                        <p className="font-editorial text-sm text-neutral-300 leading-relaxed">
+                          Envía un testimonio en texto o audio desde tu municipio, con opción de reservar tu nombre. Todo pasa por revisión editorial previa.
+                        </p>
+                      </div>
+                      <div className="pt-1 flex flex-wrap items-center gap-2.5">
+                        <EditorialButton
+                          variant="primary"
+                          size="md"
+                          onClick={() => navigate('/tolima')}
+                        >
+                          <span>Participar o escuchar voces</span>
+                          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        </EditorialButton>
+                        {!weeklyEditions[0] && (
+                          <button
+                            type="button"
+                            onClick={() => navigate('/ediciones')}
+                            className="px-3.5 py-2 rounded-sm border border-white/25 text-white hover:bg-white hover:text-[#111112] font-display text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors"
+                          >
+                            Ediciones
+                          </button>
+                        )}
+                      </div>
+                    </section>
+                  </div>
+                </div>
+              </EditorialEditionReveal>
+
               <PersonalFeedSection />
             </React.Fragment>
           );

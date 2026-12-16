@@ -266,7 +266,7 @@ export const AuthModal: React.FC = () => {
 
           <div className="relative z-10 px-8 py-5 border-t border-white/10 bg-black/35">
             <p className="font-display text-[11px] font-bold uppercase tracking-[0.14em] text-neutral-400">
-              Hecho en el Tolima, para Colombia
+              Hecho en Flandes, Tolima, para Colombia
             </p>
           </div>
         </aside>

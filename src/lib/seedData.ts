@@ -33,13 +33,13 @@ export const DEFAULT_SITE_UI_TEXTS: Required<SiteUiTexts> = {
   joinBannerSubtitle: 'Publicamos crónicas, investigaciones y opinión con transparencia editorial y pluralidad crítica.',
   joinBannerCta: 'Únete como colaborador',
   footerAboutBlurb: 'Periodismo independiente de izquierda, investigación y crónica sin filtros corporativos.',
-  footerOriginLine: 'Hecho en el Tolima, para Colombia',
+  footerOriginLine: 'Desde Flandes, Tolima, para Colombia',
   footerSectionsTitle: 'Secciones',
   footerTransparencyTitle: 'Transparencia y Red',
   footerNewsletterTitle: 'Boletín semanal',
   footerNewsletterSubtitle: 'Recibe investigaciones, columnas y especiales sin algoritmos intermediarios.',
   footerNewsletterCta: 'Suscribirme al boletín',
-  footerCopyrightNote: 'Hecho en el Tolima, para Colombia. Periodismo independiente sin filtros corporativos.',
+  footerCopyrightNote: 'Hecho en Flandes, Tolima, para Colombia. Periodismo independiente sin filtros corporativos.',
 };
 
 export const DEFAULT_HOMEPAGE_SECTIONS: HomepageSectionConfig[] = [
@@ -169,7 +169,7 @@ export const DEFAULT_SITE_CONFIG: Omit<SiteConfig, 'updatedAt'> = {
   donationUrl: '',
   donationMonthlyUrl: '',
   donationDescription:
-    'Tu aporte sostiene reportajes de largo aliento, verificación independiente y cobertura regional desde el Tolima para toda Colombia.',
+    'Tu aporte sostiene reportajes de largo aliento, verificación independiente y cobertura regional desde Flandes, Tolima, para toda Colombia.',
   donationAmounts: [20000, 50000, 100000],
   transparencyFundingText:
     'Revista Digital Alternativa se financia mediante aportes voluntarios de lectoras y lectores, alianzas solidarias y trabajo periodístico autogestionado. No aceptamos pauta condicionada ni financiación de partidos políticos o conglomerados extractivos que comprometan nuestra independencia editorial.',

@@ -527,13 +527,24 @@ service cloud.firestore {
 
     function isValidSeries(data) {
       return data.keys().hasAll(['id', 'title', 'slug', 'description', 'featured', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'title', 'slug', 'description', 'coverImage', 'featured', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'title', 'slug', 'description', 'coverImage', 'featured',
+          'caseStatus', 'subjectEntity', 'questionsSentAt', 'responseReceivedAt',
+          'timeline', 'documents',
+          'createdAt', 'updatedAt'
+        ]) &&
         isValidId(data.id) &&
         data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
         data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 160 &&
         data.description is string && data.description.size() <= 1200 &&
         isOptionalString(data, 'coverImage', 400000) &&
         data.featured is bool &&
+        (!('caseStatus' in data) || data.caseStatus in ['open', 'answered', 'closed']) &&
+        isOptionalString(data, 'subjectEntity', 160) &&
+        isOptionalString(data, 'questionsSentAt', 32) &&
+        isOptionalString(data, 'responseReceivedAt', 32) &&
+        (!('timeline' in data) || (data.timeline is list && data.timeline.size() <= 40)) &&
+        (!('documents' in data) || (data.documents is list && data.documents.size() <= 30)) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -1458,6 +1469,87 @@ service cloud.firestore {
         incoming().optionIndex is number && incoming().optionIndex >= 0 && incoming().optionIndex <= 10 &&
         incoming().createdAt == request.time;
       allow update, delete: if isValidId(pollId) && isValidId(voteId) && isAdmin();
+    }
+
+    // Phase 3: Voces del territorio (Public submit strictly as pending; admin-only publish/status transitions)
+    match /territory_voices/{voiceId} {
+      allow get: if isValidId(voiceId) && (resource.data.status == 'approved' || isAdmin());
+      allow list: if resource.data.status == 'approved' || isAdmin();
+      allow create: if isValidId(voiceId) &&
+        incoming().keys().hasAll([
+          'id', 'municipality', 'format', 'publishName', 'authorName',
+          'consentAccepted', 'withdrawalCode', 'status', 'createdAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'id', 'municipality', 'subregion', 'format', 'title', 'bodyText',
+          'audioUrl', 'audioDurationSec', 'publishName', 'authorName',
+          'consentAccepted', 'withdrawalCode', 'status', 'createdAt'
+        ]) &&
+        incoming().id == voiceId &&
+        incoming().municipality is string && incoming().municipality.size() >= 2 && incoming().municipality.size() <= 80 &&
+        isOptionalString(incoming(), 'subregion', 80) &&
+        incoming().format in ['text', 'audio'] &&
+        isOptionalString(incoming(), 'title', 120) &&
+        isOptionalString(incoming(), 'bodyText', 2400) &&
+        isOptionalString(incoming(), 'audioUrl', 400000) &&
+        isOptionalNumber(incoming(), 'audioDurationSec', 0, 600) &&
+        incoming().publishName is bool &&
+        incoming().authorName is string && incoming().authorName.size() <= 100 &&
+        (incoming().publishName == true || incoming().authorName.size() == 0) &&
+        incoming().consentAccepted == true &&
+        incoming().withdrawalCode is string && incoming().withdrawalCode.size() >= 4 && incoming().withdrawalCode.size() <= 32 &&
+        incoming().status == 'pending' &&
+        (
+          (incoming().format == 'text' && ('bodyText' in incoming()) && incoming().bodyText.size() >= 20) ||
+          (incoming().format == 'audio' && ('audioUrl' in incoming()) && incoming().audioUrl.size() >= 10)
+        ) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(voiceId) &&
+        isAdmin() &&
+        incoming().keys().hasOnly([
+          'id', 'municipality', 'subregion', 'format', 'title', 'bodyText',
+          'audioUrl', 'audioDurationSec', 'publishName', 'authorName',
+          'consentAccepted', 'withdrawalCode', 'status', 'reviewedByUid',
+          'reviewedAt', 'createdAt'
+        ]) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().consentAccepted == existing().consentAccepted &&
+        incoming().status in ['pending', 'approved', 'rejected', 'withdrawn'] &&
+        incoming().reviewedAt == request.time;
+      allow delete: if isValidId(voiceId) && isAdmin();
+    }
+
+    // Phase 4: Portada de la semana (Admin-only create/publish/status changes; public read published only)
+    match /weekly_editions/{editionId} {
+      allow get: if isValidId(editionId) && (resource.data.status == 'published' || isAdmin());
+      allow list: if resource.data.status == 'published' || isAdmin();
+      allow create, update: if isValidId(editionId) &&
+        isAdmin() &&
+        incoming().keys().hasAll([
+          'id', 'editionNumber', 'slug', 'headline', 'dateLabel',
+          'publishedDate', 'themeStyle', 'postIds', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'id', 'editionNumber', 'slug', 'headline', 'subheadline', 'dateLabel',
+          'publishedDate', 'themeStyle', 'featuredPostId', 'postIds', 'editorNote',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().id == editionId &&
+        incoming().editionNumber is number && incoming().editionNumber >= 1 && incoming().editionNumber <= 9999 &&
+        incoming().slug is string && incoming().slug.size() >= 2 && incoming().slug.size() <= 160 &&
+        incoming().headline is string && incoming().headline.size() >= 4 && incoming().headline.size() <= 180 &&
+        isOptionalString(incoming(), 'subheadline', 280) &&
+        incoming().dateLabel is string && incoming().dateLabel.size() <= 80 &&
+        incoming().publishedDate is string && incoming().publishedDate.size() >= 8 && incoming().publishedDate.size() <= 32 &&
+        incoming().themeStyle in ['ink', 'paper', 'crimson'] &&
+        isOptionalString(incoming(), 'featuredPostId', 128) &&
+        incoming().postIds is list && incoming().postIds.size() <= 20 &&
+        isOptionalString(incoming(), 'editorNote', 1200) &&
+        incoming().status in ['draft', 'published'] &&
+        incoming().createdAt is timestamp &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(editionId) && isAdmin();
     }
   }
 }

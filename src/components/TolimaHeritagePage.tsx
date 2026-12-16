@@ -5,6 +5,7 @@ import { ArticleCard } from './ArticleCard';
 import { EditorialImage } from './EditorialImage';
 import { TricolorHairline } from './TolimaAccents';
 import { TolimaColombiaMap, matchesPostRegion } from './TolimaColombiaMap';
+import { TerritoryVoicesSection } from './TerritoryVoicesSection';
 import { EDITORIAL_CONTAINER_CLASS, EditorialButton, EmptyState, SectionHeader } from './ui/EditorialPrimitives';
 import {
   EditorialEditionReveal,
@@ -47,7 +48,7 @@ export const TolimaHeritagePage: React.FC = () => {
     if (selectedRegion) {
       return publishedPosts.filter((p) => matchesPostRegion(p, selectedRegion));
     }
-    const terms = ['tolima', 'ibague', 'ibagué', 'tolimense', 'cultura', 'folclor', 'combeima'];
+    const terms = ['flandes', 'tolima', 'ibague', 'ibagué', 'espinal', 'melgar', 'magdalena', 'tolimense', 'cultura', 'folclor', 'combeima'];
     return publishedPosts.filter((p) => {
       const haystack = [
         p.regionTag || '',
@@ -65,36 +66,42 @@ export const TolimaHeritagePage: React.FC = () => {
 
   return (
     <main className={`${EDITORIAL_CONTAINER_CLASS} py-8 sm:py-12 space-y-12 animate-fade-up`}>
-      {/* Cabecera cultural del Tolima con fotografía editorial */}
+      {/* Cabecera territorial desde Flandes, Tolima */}
       <section className="tolima-weave-bg editorial-broadsheet-grain rounded-3xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] overflow-hidden shadow-xs">
         <TricolorHairline />
         <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
           <div className="lg:col-span-7 p-6 sm:p-10 lg:p-12 space-y-5 flex flex-col justify-center">
             <div className="flex flex-wrap items-center gap-2.5 text-xs font-display font-bold uppercase tracking-[0.16em] text-[var(--editorial-primary)]">
-              <span>Identidad regional</span>
+              <span>Identidad territorial</span>
               <span aria-hidden="true" className="text-[var(--editorial-muted)]">·</span>
-              <span>Hecho en el Tolima, para Colombia</span>
+              <span>Desde Flandes, Tolima, para Colombia</span>
             </div>
 
             <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.4rem] font-extrabold uppercase tracking-tight leading-[1.01] headline-balance">
-              Tolima, Capital Musical de Colombia
+              Flandes y el Tolima: periodismo con pruebas desde el territorio
             </h1>
 
             <p className="font-editorial text-base sm:text-xl text-[var(--editorial-muted)] max-w-2xl leading-relaxed">
-              Desde Ibagué y las estribaciones de la Cordillera Central, {siteConfig.siteName} informa con mirada territorial, memoria sonora y rigor periodístico sobre la vida social, cultural y política del departamento y del país.
+              Desde Flandes, puerta del Tolima a orillas del río Magdalena, {siteConfig.siteName} narra con rigor, documentos y memoria sonora la vida social, cultural y política de los 47 municipios del departamento y del país.
             </p>
 
             <div className="pt-2 flex flex-wrap gap-3">
-              <EditorialButton size="lg" onClick={() => navigate('/categoria/cultura')}>
-                <span>Explorar Cultura</span>
+              <EditorialButton
+                size="lg"
+                onClick={() => {
+                  const el = document.getElementById('voces-del-territorio');
+                  el?.scrollIntoView({ behavior: 'smooth' });
+                }}
+              >
+                <span>Voces del territorio</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </EditorialButton>
-              <EditorialButton variant="secondary" size="lg" onClick={() => navigate('/buzon-seguro')}>
+              <EditorialButton variant="secondary" size="lg" onClick={() => navigate('/expedientes')}>
+                <span>Expedientes abiertos</span>
+              </EditorialButton>
+              <EditorialButton variant="ghost" size="lg" onClick={() => navigate('/buzon-seguro')}>
                 <Lock className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Enviar pista regional</span>
-              </EditorialButton>
-              <EditorialButton variant="ghost" size="lg" onClick={() => navigate('/buscar')}>
-                <span>Archivo completo</span>
               </EditorialButton>
             </div>
           </div>
@@ -102,9 +109,9 @@ export const TolimaHeritagePage: React.FC = () => {
           <figure className="lg:col-span-5 relative min-h-[240px] lg:min-h-full bg-neutral-900 border-t lg:border-t-0 lg:border-l border-[var(--editorial-border)] overflow-hidden">
             <EditorialImage
               src="/src/assets/images/tolima_andean_horizon_1797036772275.jpg"
-              alt="Nevado del Tolima y montañas cafeteras del Cañón del Combeima al amanecer"
-              fallbackTitle="Nevado del Tolima y Cordillera Central"
-              fallbackCategory="Territorio tolimense"
+              alt="Horizonte del Tolima entre el valle del Magdalena en Flandes y la Cordillera Central"
+              fallbackTitle="Flandes y el Tolima"
+              fallbackCategory="Sede editorial"
               width={960}
               height={540}
               priority
@@ -112,7 +119,7 @@ export const TolimaHeritagePage: React.FC = () => {
             />
             <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/80 via-black/35 to-transparent pointer-events-none" />
             <figcaption className="absolute bottom-3 left-4 right-4 text-[11px] font-display font-bold uppercase tracking-wider text-white/95">
-              Nevado del Tolima y Cordillera Central · Eje editorial
+              Flandes, Tolima · Puerta del Magdalena y Cordillera Central
             </figcaption>
           </figure>
         </div>
@@ -202,6 +209,9 @@ export const TolimaHeritagePage: React.FC = () => {
         onSelectRegion={setSelectedRegion}
       />
 
+      {/* Fase 3: Voces del territorio (testimonios en texto o audio con moderación previa) */}
+      <TerritoryVoicesSection />
+
       {/* Publicaciones reales asociadas al territorio */}
       <section className="space-y-6">
         <SectionHeader
@@ -225,7 +235,7 @@ export const TolimaHeritagePage: React.FC = () => {
             description={
               selectedRegion
                 ? 'Aún no hay artículos etiquetados en esta subregión dentro de la edición actual.'
-                : 'Aún no hay publicaciones etiquetadas con Tolima, Ibagué o Cultura en la edición actual. Cuando la redacción publique notas sobre el territorio, aparecerán automáticamente aquí.'
+                : 'Aún no hay publicaciones etiquetadas con Flandes, Tolima o Cultura en la edición actual. Cuando la redacción publique notas sobre el territorio, aparecerán automáticamente aquí.'
             }
             action={
               selectedRegion ? (

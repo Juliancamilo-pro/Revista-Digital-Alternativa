@@ -325,7 +325,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
       <SectionHeader
         kicker={
           activeSeries
-            ? 'Dossier especial'
+            ? 'Expediente y dossier especial'
             : activeTag
             ? 'Archivo temático'
             : activeCategory
@@ -334,6 +334,17 @@ export const SearchPage: React.FC<SearchPageProps> = ({
         }
         title={pageTitle}
         subtitle={activeSeries?.description || activeCategory?.description}
+        action={
+          activeSeries ? (
+            <EditorialButton
+              variant="primary"
+              size="sm"
+              onClick={() => navigate(`/expediente/${activeSeries.slug}`)}
+            >
+              <span>Ver expediente completo</span>
+            </EditorialButton>
+          ) : undefined
+        }
       />
 
       {activeSeries &&

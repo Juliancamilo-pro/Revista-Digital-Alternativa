@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Eye, Image as ImageIcon, Newspaper } from 'lucide-react';
+import { Eye, Image as ImageIcon } from 'lucide-react';
 import { useDataSaver } from '../context/DataSaverContext';
 import { parseMediaUrlMeta, sanitizeExternalUrl } from '../lib/utils';
+import { TypographicCover } from './editorial/TypographicCover';
 
 interface EditorialImageProps {
   src?: string;
@@ -79,36 +80,34 @@ export const EditorialImage: React.FC<EditorialImageProps> = ({
   const wrapperPosition = hasExplicitPosition ? '' : 'relative';
 
   if (!safeSrc || failed) {
-    const initial = (fallbackCategory || fallbackTitle || 'R').trim().slice(0, 1).toUpperCase();
-    return (
-      <div
-        className={`${wrapperPosition} overflow-hidden flex flex-col justify-between bg-gradient-to-br from-[#181414] via-[#221616] to-[#3B0D0D] text-[#F4F1EA] p-4 sm:p-5 ${aspectClass} ${className} ${wrapperClassName}`}
-        role="img"
-        aria-label={alt}
-      >
-        {/* Sutil patrón geométrico editorial */}
+    const isSmallAvatar = width <= 160 && height <= 160;
+    if (isSmallAvatar) {
+      const initial = (fallbackTitle || fallbackCategory || 'R').trim().slice(0, 1).toUpperCase();
+      return (
         <div
-          aria-hidden="true"
-          className="absolute inset-0 opacity-20 tolima-weave-bg pointer-events-none"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute -right-6 -bottom-8 font-display text-[7rem] font-extrabold leading-none text-white/[0.05] select-none pointer-events-none"
+          className={`${wrapperPosition} overflow-hidden flex items-center justify-center bg-[#141519] text-[#F7F4EC] font-display font-extrabold text-lg uppercase ${aspectClass} ${className} ${wrapperClassName}`}
+          role="img"
+          aria-label={alt}
         >
           {initial}
         </div>
-        <div className="relative z-10 flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-[10px] font-display font-bold uppercase tracking-[0.14em] text-[#FCA5A5]">
-            <Newspaper className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{fallbackCategory || 'Edición editorial'}</span>
-          </span>
-          <span className="w-6 h-0.5 bg-[var(--editorial-primary)] rounded-full" aria-hidden="true" />
-        </div>
-        {fallbackTitle && (
-          <p className="relative z-10 font-display text-sm sm:text-base font-extrabold uppercase tracking-tight leading-snug line-clamp-3 text-[#F8F6F1] headline-balance">
-            {fallbackTitle}
-          </p>
-        )}
+      );
+    }
+
+    return (
+      <div
+        className={`${wrapperPosition} w-full h-full ${aspectClass} ${wrapperClassName}`}
+        role="img"
+        aria-label={alt}
+      >
+        <TypographicCover
+          variant="article"
+          headline={fallbackTitle || alt || 'Revista Digital Alternativa'}
+          kicker={fallbackCategory || 'La otra versión'}
+          compact={width < 700}
+          themeStyle="ink"
+          className="w-full h-full"
+        />
       </div>
     );
   }

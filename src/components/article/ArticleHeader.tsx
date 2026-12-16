@@ -26,6 +26,7 @@ import {
   useEditorialMotionDisabled,
 } from '../ui/EditorialMotion';
 import { EditorialButton } from '../ui/EditorialPrimitives';
+import { TypographicCover } from '../editorial/TypographicCover';
 import { VerifiedBadge } from '../VerifiedBadge';
 
 interface ArticleHeaderProps {
@@ -79,7 +80,7 @@ export const ArticleHeader: React.FC<ArticleHeaderProps> = ({
   onOpenInfographic,
 }) => {
   const [summaryOpen, setSummaryOpen] = useState(true);
-  const { paperTheme, setPaperTheme } = useSite();
+  const { paperTheme, setPaperTheme, siteConfig } = useSite();
   const motionDisabled = useEditorialMotionDisabled();
 
   const coverLayout = post.coverLayout || 'full';
@@ -468,8 +469,8 @@ export const ArticleHeader: React.FC<ArticleHeaderProps> = ({
         </div>
       </div>
 
-      {/* Portada completa o infografía ampliable */}
-      {coverLayout === 'full' && post.coverImage && post.type !== 'video' && (
+      {/* Portada completa, infografía ampliable o portada tipográfica automática si no hay foto */}
+      {coverLayout === 'full' && post.coverImage && post.type !== 'video' ? (
         <figure className="max-w-4xl mx-auto mt-8">
           <div
             className={`relative rounded-md overflow-hidden bg-neutral-900 border border-[var(--editorial-border)] ${
@@ -510,7 +511,20 @@ export const ArticleHeader: React.FC<ArticleHeaderProps> = ({
             </figcaption>
           )}
         </figure>
-      )}
+      ) : !post.coverImage?.trim() && post.type !== 'video' ? (
+        <div className="max-w-4xl mx-auto mt-8 rounded-md overflow-hidden border border-[var(--editorial-border-strong)] shadow-sm">
+          <TypographicCover
+            variant="article"
+            headline={post.title}
+            kicker={post.categoryName}
+            dateLabel={formatDateEs(post.publishedAt || post.createdAt)}
+            siteName={siteConfig.siteName}
+            logoUrl={siteConfig.logoUrl}
+            themeStyle="ink"
+            className="min-h-[240px] sm:min-h-[290px]"
+          />
+        </div>
+      ) : null}
     </>
   );
 };

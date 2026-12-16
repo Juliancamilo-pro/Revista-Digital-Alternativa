@@ -34,10 +34,10 @@ export const EDITORIAL_REGIONS: EditorialRegionItem[] = [
   },
   {
     id: 'Oriente y Valle del Magdalena',
-    label: 'Oriente y Valle del Magdalena',
-    shortLabel: 'Magdalena / Oriente',
-    zone: 'Valle cálido',
-    keywords: ['espinal', 'melgar', 'flandes', 'guamo', 'purificación', 'purificacion', 'icononzo', 'magdalena'],
+    label: 'Flandes y Valle del Magdalena',
+    shortLabel: 'Flandes / Oriente',
+    zone: 'Sede editorial · Valle del Magdalena',
+    keywords: ['flandes', 'espinal', 'melgar', 'guamo', 'purificación', 'purificacion', 'icononzo', 'carmen de apicalá', 'suárez', 'coello', 'magdalena'],
   },
   {
     id: 'Bogotá y Región Andina',
@@ -148,7 +148,7 @@ export const TolimaColombiaMap: React.FC<TolimaColombiaMapProps> = ({
         <div className="space-y-0.5">
           <p className="font-display text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--editorial-primary)] flex items-center gap-1.5">
             <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Cartografía informativa · Tolima y Colombia</span>
+            <span>Cartografía informativa · Desde Flandes, Tolima</span>
           </p>
           <h3 className="font-display text-lg sm:text-xl font-extrabold uppercase tracking-tight text-[var(--editorial-ink)]">
             Explorar por territorio y subregión
@@ -255,22 +255,22 @@ export const TolimaColombiaMap: React.FC<TolimaColombiaMapProps> = ({
               d="M86,102 L106,96 L112,126 L94,142 L80,126 Z"
               role="button"
               tabIndex={0}
-              aria-label={`Filtrar por Ibagué y Centro Tolima (${counts['Ibagué y Centro Tolima'] || 0} notas)`}
+              aria-label={`Filtrar por Flandes y Valle del Magdalena (${counts['Oriente y Valle del Magdalena'] || 0} notas)`}
               aria-pressed={isTolimaSelected}
-              onClick={() => handleSvgRegionActivate('Ibagué y Centro Tolima')}
-              onKeyDown={(e) => handleSvgKeyDown(e, 'Ibagué y Centro Tolima')}
+              onClick={() => handleSvgRegionActivate('Oriente y Valle del Magdalena')}
+              onKeyDown={(e) => handleSvgKeyDown(e, 'Oriente y Valle del Magdalena')}
               fill="var(--editorial-primary)"
               fillOpacity={isTolimaSelected ? '1' : '0.72'}
               stroke="var(--editorial-ink)"
               strokeWidth={isTolimaSelected ? '2.2' : '1.5'}
               className="cursor-pointer transition-all hover:opacity-95 focus:outline-none"
             >
-              <title>Ibagué y Centro Tolima ({counts['Ibagué y Centro Tolima'] || 0})</title>
+              <title>Tolima · Sede en Flandes ({counts['Oriente y Valle del Magdalena'] || 0})</title>
             </path>
-            <circle cx="96" cy="116" r="3.5" fill="#FFFFFF" pointerEvents="none" />
+            <circle cx="104" cy="112" r="4" fill="#FACC15" stroke="#111111" strokeWidth="1.2" pointerEvents="none" />
           </svg>
           <p className="font-display text-[11px] font-bold uppercase tracking-wider text-[var(--editorial-ink)]">
-            {compact ? 'Mapa interactivo · Tolima y país' : 'Tolima, eje andino y cobertura nacional'}
+            {compact ? 'Mapa interactivo · Flandes, Tolima' : 'Sede en Flandes, Tolima · Cobertura nacional'}
           </p>
           <p className="text-[11px] text-[var(--editorial-muted)] font-editorial leading-snug">
             {hoveredHint}

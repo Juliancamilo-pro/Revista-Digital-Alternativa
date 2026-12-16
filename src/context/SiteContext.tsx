@@ -13,7 +13,7 @@ import {
   sanitizeThemeSettings,
 } from '../themes/registry';
 import { toDate, updateDynamicAppIcons } from '../lib/utils';
-import { AdminPublicIdentity, Category, CollaboratorPublic, HomepageSectionConfig, Post, SeriesItem, SiteConfig } from '../types/editorial';
+import { AdminPublicIdentity, Category, CollaboratorPublic, HomepageSectionConfig, Post, SeriesItem, SiteConfig, WeeklyEdition } from '../types/editorial';
 import { useAuth } from './AuthContext';
 
 export type FontSizeScale = 'sm' | 'md' | 'lg' | 'xl';
@@ -23,6 +23,7 @@ interface SiteContextValue {
   siteConfig: SiteConfig;
   categories: Category[];
   seriesList: SeriesItem[];
+  weeklyEditions: WeeklyEdition[];
   publishedPosts: Post[];
   hasMorePublishedPosts: boolean;
   loadMorePublishedPosts: () => void;
@@ -82,6 +83,7 @@ export const SiteProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [siteConfig, setSiteConfig] = useState<SiteConfig>(DEFAULT_SITE_CONFIG as SiteConfig);
   const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES as Category[]);
   const [seriesList, setSeriesList] = useState<SeriesItem[]>([]);
+  const [weeklyEditions, setWeeklyEditions] = useState<WeeklyEdition[]>([]);
   const [publishedPosts, setPublishedPosts] = useState<Post[]>(() => loadFeedCache());
   const [postsLimit, setPostsLimit] = useState(24);
   const [hasMorePublishedPosts, setHasMorePublishedPosts] = useState(false);
@@ -225,6 +227,17 @@ export const SiteProvider: React.FC<{ children: React.ReactNode }> = ({ children
       (err) => console.warn('series listener:', err)
     );
 
+    const unsubWeeklyEditions = onSnapshot(
+      query(collection(db, 'weekly_editions'), where('status', '==', 'published'), limit(30)),
+      (snap) => {
+        const list = snap.docs
+          .map((d) => d.data() as WeeklyEdition)
+          .sort((a, b) => (b.editionNumber || 0) - (a.editionNumber || 0));
+        setWeeklyEditions(list);
+      },
+      (err) => console.warn('weekly_editions listener:', err)
+    );
+
     const unsubCollabs = onSnapshot(
       query(collection(db, 'collaborators_public'), where('status', '==', 'active')),
       (snap) => {
@@ -255,6 +268,7 @@ export const SiteProvider: React.FC<{ children: React.ReactNode }> = ({ children
       unsubConfig();
       unsubCats();
       unsubSeries();
+      unsubWeeklyEditions();
       unsubCollabs();
       unsubAdminIds();
     };
@@ -415,6 +429,7 @@ export const SiteProvider: React.FC<{ children: React.ReactNode }> = ({ children
       siteConfig,
       categories,
       seriesList,
+      weeklyEditions,
       publishedPosts,
       hasMorePublishedPosts,
       loadMorePublishedPosts,
@@ -446,6 +461,7 @@ export const SiteProvider: React.FC<{ children: React.ReactNode }> = ({ children
       siteConfig,
       categories,
       seriesList,
+      weeklyEditions,
       publishedPosts,
       hasMorePublishedPosts,
       loadMorePublishedPosts,

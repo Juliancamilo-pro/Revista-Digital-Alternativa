@@ -528,12 +528,32 @@ export const Header: React.FC = () => {
                   Redacción y comunidad
                 </p>
                 <a
+                  href="/expedientes"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleNav('/expedientes');
+                  }}
+                  className="px-2.5 py-2 rounded-sm text-xs font-display font-bold uppercase tracking-wider text-[var(--editorial-primary)] hover:bg-[var(--editorial-surface-subtle)] block transition-colors"
+                >
+                  Expedientes abiertos
+                </a>
+                <a
+                  href="/ediciones"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleNav('/ediciones');
+                  }}
+                  className="px-2.5 py-2 rounded-sm text-xs font-display font-bold uppercase tracking-wider text-[var(--editorial-ink)] hover:bg-[var(--editorial-surface-subtle)] block transition-colors"
+                >
+                  Portada de la semana
+                </a>
+                <a
                   href="/colaboradores"
                   onClick={(e) => {
                     e.preventDefault();
                     handleNav('/colaboradores');
                   }}
-                  className="px-2.5 py-2 rounded-sm text-xs font-display font-bold uppercase tracking-wider text-[var(--editorial-primary)] hover:bg-[var(--editorial-surface-subtle)] flex items-center gap-2 transition-colors"
+                  className="px-2.5 py-2 rounded-sm text-xs font-display font-bold uppercase tracking-wider text-[var(--editorial-ink)] hover:bg-[var(--editorial-surface-subtle)] flex items-center gap-2 transition-colors"
                 >
                   <Users className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>Colaboradores</span>
@@ -546,7 +566,7 @@ export const Header: React.FC = () => {
                   }}
                   className="px-2.5 py-2 rounded-sm text-xs font-display font-semibold uppercase tracking-wider text-[var(--editorial-ink)] hover:bg-[var(--editorial-surface-subtle)] block transition-colors"
                 >
-                  Tolima, Capital Musical
+                  Flandes y Tolima · Voces
                 </a>
                 <a
                   href="/como-trabajamos"
@@ -682,7 +702,7 @@ export const Header: React.FC = () => {
                 </span>
               </span>
               <span className="mt-1.5 text-[10.5px] font-display font-bold uppercase tracking-[0.13em] leading-snug text-[var(--editorial-muted)] max-w-[34rem] xl:max-w-[44rem] text-balance">
-                {siteConfig.tagline || 'Periodismo independiente desde el Tolima para Colombia'}
+                {siteConfig.tagline || 'Periodismo independiente desde Flandes, Tolima, para Colombia'}
               </span>
             </a>
 
@@ -794,6 +814,31 @@ export const Header: React.FC = () => {
                 })}
 
                 <a
+                  href="/expedientes"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleNav('/expedientes');
+                  }}
+                  className={`relative whitespace-nowrap shrink-0 py-2.5 transition-colors ${
+                    currentPath.startsWith('/expediente')
+                      ? 'text-[var(--editorial-primary)]'
+                      : 'text-[var(--editorial-ink)]/85 hover:text-[var(--editorial-primary)]'
+                  }`}
+                >
+                  <span>Expedientes</span>
+                  {currentPath.startsWith('/expediente') &&
+                    (motionDisabled ? (
+                      <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[var(--editorial-primary)]" />
+                    ) : (
+                      <motion.span
+                        layoutId="header-nav-underline"
+                        transition={{ duration: 0.2, ease: EDITORIAL_EASE }}
+                        className="absolute inset-x-0 bottom-0 h-[2px] bg-[var(--editorial-primary)]"
+                      />
+                    ))}
+                </a>
+
+                <a
                   href="/tolima"
                   onClick={(e) => {
                     e.preventDefault();
@@ -819,19 +864,19 @@ export const Header: React.FC = () => {
                 </a>
 
                 <a
-                  href="/colaboradores"
+                  href="/ediciones"
                   onClick={(e) => {
                     e.preventDefault();
-                    handleNav('/colaboradores');
+                    handleNav('/ediciones');
                   }}
                   className={`relative whitespace-nowrap shrink-0 py-2.5 transition-colors ${
-                    currentPath === '/colaboradores'
+                    currentPath.startsWith('/edicion')
                       ? 'text-[var(--editorial-primary)]'
                       : 'text-[var(--editorial-ink)]/85 hover:text-[var(--editorial-primary)]'
                   }`}
                 >
-                  <span>Voces</span>
-                  {currentPath === '/colaboradores' &&
+                  <span>Ediciones</span>
+                  {currentPath.startsWith('/edicion') &&
                     (motionDisabled ? (
                       <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[var(--editorial-primary)]" />
                     ) : (
@@ -921,6 +966,18 @@ export const Header: React.FC = () => {
               );
             })}
             <a
+              href="/expedientes"
+              onClick={(e) => {
+                e.preventDefault();
+                handleNav('/expedientes');
+              }}
+              className={`whitespace-nowrap py-2 transition-colors ${
+                currentPath.startsWith('/expediente') ? 'text-[var(--editorial-primary)]' : 'text-[var(--editorial-ink)]/85 hover:text-[var(--editorial-primary)]'
+              }`}
+            >
+              Expedientes
+            </a>
+            <a
               href="/tolima"
               onClick={(e) => {
                 e.preventDefault();
@@ -931,6 +988,18 @@ export const Header: React.FC = () => {
               }`}
             >
               Tolima
+            </a>
+            <a
+              href="/ediciones"
+              onClick={(e) => {
+                e.preventDefault();
+                handleNav('/ediciones');
+              }}
+              className={`whitespace-nowrap py-2 transition-colors ${
+                currentPath.startsWith('/edicion') ? 'text-[var(--editorial-primary)]' : 'text-[var(--editorial-ink)]/85 hover:text-[var(--editorial-primary)]'
+              }`}
+            >
+              Ediciones
             </a>
             {renderSectionsMenu()}
           </nav>
@@ -1072,10 +1141,24 @@ export const Header: React.FC = () => {
               <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 pt-1">
                 <button
                   type="button"
+                  onClick={() => handleNav('/expedientes')}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2 rounded-sm border border-[var(--editorial-primary)]/45 bg-[var(--editorial-primary)]/8 text-[var(--editorial-primary)] text-xs font-display font-bold uppercase tracking-wider cursor-pointer"
+                >
+                  <span>Expedientes</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleNav('/ediciones')}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2 rounded-sm border border-[var(--editorial-border)] bg-[var(--editorial-surface)] text-xs font-display font-bold uppercase tracking-wider cursor-pointer"
+                >
+                  <span>Ediciones</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => handleNav('/tolima')}
                   className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2 rounded-sm border border-[var(--editorial-border)] bg-[var(--editorial-surface)] text-xs font-display font-bold uppercase tracking-wider cursor-pointer"
                 >
-                  <span>Tolima</span>
+                  <span>Tolima · Voces</span>
                 </button>
                 <button
                   type="button"

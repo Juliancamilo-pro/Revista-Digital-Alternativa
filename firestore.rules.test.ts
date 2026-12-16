@@ -694,6 +694,60 @@ describe('Phase 4: Reader Polls, Secure Tip Dropbox, Newsletter Topics & Server 
       }
     }
   });
+
+  it('enforces admin-only publishing and status rules for Expedientes, Voces del territorio, and Ediciones semanales', () => {
+    const rulesSrc = fs.readFileSync('firestore.rules', 'utf8');
+
+    // Phase 2: Series / Expedientes abiertos fields supported and admin-only writes preserved
+    assert.match(rulesSrc, /caseStatus/);
+    assert.match(rulesSrc, /questionsSentAt/);
+    assert.match(rulesSrc, /responseReceivedAt/);
+    const seriesBlock = rulesSrc.slice(
+      rulesSrc.indexOf('match /series/{seriesId}'),
+      rulesSrc.indexOf('match /series/{seriesId}') + 750
+    );
+    assert.match(seriesBlock, /allow create: if isValidId\(seriesId\) &&\s*isAdmin\(\)/);
+    assert.match(seriesBlock, /allow update: if isValidId\(seriesId\) &&\s*isAdmin\(\)/);
+    assert.match(seriesBlock, /allow delete: if isValidId\(seriesId\) && isAdmin\(\);/);
+
+    // Phase 3: Voces del territorio requires pending status, Ley 1581 consent, anonymous PII guard, and admin-only moderation
+    const voicesBlock = rulesSrc.slice(rulesSrc.indexOf('match /territory_voices/{voiceId}'));
+    assert.match(voicesBlock, /allow get: if isValidId\(voiceId\) && \(resource\.data\.status == 'approved' \|\| isAdmin\(\)\);/);
+    assert.match(voicesBlock, /allow list: if resource\.data\.status == 'approved' \|\| isAdmin\(\);/);
+    assert.match(voicesBlock, /incoming\(\)\.consentAccepted == true/);
+    assert.match(voicesBlock, /incoming\(\)\.status == 'pending'/);
+    assert.match(voicesBlock, /\(incoming\(\)\.publishName == true \|\| incoming\(\)\.authorName\.size\(\) == 0\)/);
+    assert.match(voicesBlock, /allow update: if isValidId\(voiceId\) &&\s*isAdmin\(\)/);
+    assert.match(voicesBlock, /allow delete: if isValidId\(voiceId\) && isAdmin\(\);/);
+
+    // Phase 4: Weekly editions readable only when published or by admin; writes strictly admin-only
+    const editionsBlock = rulesSrc.slice(rulesSrc.indexOf('match /weekly_editions/{editionId}'));
+    assert.match(editionsBlock, /allow get: if isValidId\(editionId\) && \(resource\.data\.status == 'published' \|\| isAdmin\(\)\);/);
+    assert.match(editionsBlock, /allow list: if resource\.data\.status == 'published' \|\| isAdmin\(\);/);
+    assert.match(editionsBlock, /allow create, update: if isValidId\(editionId\) &&\s*isAdmin\(\)/);
+    assert.match(editionsBlock, /allow delete: if isValidId\(editionId\) && isAdmin\(\);/);
+  });
+
+  it('keeps the red-pencil editorial stamp strictly exclusive to OtherVersionBlock and the 404 view', () => {
+    const srcFiles = fs.readdirSync('src', { recursive: true }) as string[];
+    const allowed = new Set([
+      'components/editorial/OtherVersionBlock.tsx',
+      'App.tsx',
+    ]);
+    for (const relPath of srcFiles) {
+      if (relPath.endsWith('.ts') || relPath.endsWith('.tsx')) {
+        const normalized = relPath.replace(/\\/g, '/');
+        const content = fs.readFileSync(`src/${normalized}`, 'utf8');
+        if (/RedPencilStrike|RedPencilCorrectionCue/.test(content)) {
+          assert.ok(
+            allowed.has(normalized),
+            `Red-pencil stamp must not appear in src/${normalized}`
+          );
+        }
+      }
+    }
+  });
 });
+
 
 

@@ -243,7 +243,7 @@ export const QuoteShareModal: React.FC<QuoteShareModalProps> = ({
       ctx.textBaseline = 'alphabetic';
       ctx.fillText(kickerText, padX, headerY);
 
-      const folioRight = `${siteName.toUpperCase()} · TOLIMA`;
+      const folioRight = `${siteName.toUpperCase()} · FLANDES, TOLIMA`;
       ctx.fillStyle = palette.metaColor;
       ctx.font = '600 18px "IBM Plex Mono", ui-monospace, monospace';
       const rightW = ctx.measureText(folioRight).width;

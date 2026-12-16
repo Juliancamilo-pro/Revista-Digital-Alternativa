@@ -93,7 +93,7 @@ export const Footer: React.FC = () => {
   const footerAboutBlurb =
     siteConfig.uiTexts?.footerAboutBlurb || siteConfig.tagline;
   const footerOriginLine =
-    siteConfig.uiTexts?.footerOriginLine || 'Hecho en el Tolima, para Colombia';
+    siteConfig.uiTexts?.footerOriginLine || 'Desde Flandes, Tolima, para Colombia';
   const footerSectionsTitle =
     siteConfig.uiTexts?.footerSectionsTitle || 'Secciones';
   const footerTransparencyTitle =
@@ -107,7 +107,7 @@ export const Footer: React.FC = () => {
     siteConfig.uiTexts?.footerNewsletterCta || 'Suscribirme al boletín';
   const footerCopyrightNote =
     siteConfig.uiTexts?.footerCopyrightNote ||
-    'Hecho en el Tolima, para Colombia. Periodismo independiente sin filtros corporativos.';
+    'Hecho en Flandes, Tolima, para Colombia. Periodismo independiente sin filtros corporativos.';
 
   return (
     <footer className="print-hidden mt-20 border-t-[4px] border-[var(--editorial-primary)] bg-[#0D0D0F] text-[#F4F1EA] relative overflow-hidden">
@@ -240,8 +240,18 @@ export const Footer: React.FC = () => {
             </h3>
             <ul className="space-y-2.5 text-sm text-neutral-300">
               <li>
+                <a href="/expedientes" onClick={(e) => { e.preventDefault(); navigate('/expedientes'); }} className="hover:text-white font-semibold text-amber-200 transition-colors">
+                  Expedientes abiertos
+                </a>
+              </li>
+              <li>
+                <a href="/ediciones" onClick={(e) => { e.preventDefault(); navigate('/ediciones'); }} className="hover:text-white font-semibold text-white transition-colors">
+                  Portada de la semana y archivo
+                </a>
+              </li>
+              <li>
                 <a href="/tolima" onClick={(e) => { e.preventDefault(); navigate('/tolima'); }} className="hover:text-white font-semibold text-amber-200 transition-colors">
-                  Tolima, Capital Musical
+                  Flandes y Tolima · Voces
                 </a>
               </li>
               <li>

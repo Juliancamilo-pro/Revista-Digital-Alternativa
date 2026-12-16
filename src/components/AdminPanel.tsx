@@ -15,6 +15,8 @@ import {
   Mail,
   MessageCircle,
   MessageSquare,
+  Mic,
+  Newspaper,
   Palette,
   Plus,
   RefreshCw,
@@ -49,6 +51,8 @@ import {
   Post,
   ReportRectification,
   SiteConfig,
+  TerritoryVoice,
+  WeeklyEdition,
 } from '../types/editorial';
 import { ActivityLogTab } from './admin/ActivityLogTab';
 import { AdminProfilesTab } from './admin/AdminProfilesTab';
@@ -62,8 +66,10 @@ import { PostsAdminTab } from './admin/PostsAdminTab';
 import { SettingsTab } from './admin/SettingsTab';
 import { StatsTab } from './admin/StatsTab';
 import { TaxonomyTab } from './admin/TaxonomyTab';
+import { TerritoryVoicesAdminTab } from './admin/TerritoryVoicesAdminTab';
 import { TextsAndModulesEditor } from './admin/TextsAndModulesEditor';
 import { ThemesTab } from './admin/ThemesTab';
+import { WeeklyEditionsAdminTab } from './admin/WeeklyEditionsAdminTab';
 import {
   EDITORIAL_EASE,
   EditorialTabTransition,
@@ -89,10 +95,12 @@ const ChatWorkspace = lazy(() =>
 type AdminTab =
   | 'posts'
   | 'frontpage'
+  | 'editions'
   | 'texts'
   | 'admin_profiles'
   | 'invite'
   | 'collaborators'
+  | 'voices'
   | 'chat'
   | 'taxonomy'
   | 'comments'
@@ -146,6 +154,8 @@ export const AdminPanel: React.FC = () => {
   const [analytics, setAnalytics] = useState<AnalyticsEvent[]>([]);
   const [activityLogs, setActivityLogs] = useState<AdminActivityLog[]>([]);
   const [trashList, setTrashList] = useState<DeletedCollaboratorTrash[]>([]);
+  const [territoryVoices, setTerritoryVoices] = useState<TerritoryVoice[]>([]);
+  const [weeklyEditionsAdmin, setWeeklyEditionsAdmin] = useState<WeeklyEdition[]>([]);
   const [adminPrivateMap, setAdminPrivateMap] = useState<
     Partial<Record<AdminIdentityId, AdminPrivateIdentity>>
   >({});
@@ -261,6 +271,28 @@ export const AdminPanel: React.FC = () => {
       },
       (err) => console.warn('editorial_tips listener:', err)
     );
+    const u11 = onSnapshot(
+      collection(db, 'territory_voices'),
+      (snap) => {
+        setTerritoryVoices(
+          snap.docs
+            .map((d) => d.data() as TerritoryVoice)
+            .sort((a, b) => toDate(b.createdAt).getTime() - toDate(a.createdAt).getTime())
+        );
+      },
+      (err) => console.warn('territory_voices admin listener:', err)
+    );
+    const u12 = onSnapshot(
+      collection(db, 'weekly_editions'),
+      (snap) => {
+        setWeeklyEditionsAdmin(
+          snap.docs
+            .map((d) => d.data() as WeeklyEdition)
+            .sort((a, b) => (b.editionNumber || 0) - (a.editionNumber || 0))
+        );
+      },
+      (err) => console.warn('weekly_editions admin listener:', err)
+    );
 
     return () => {
       u0();
@@ -274,6 +306,8 @@ export const AdminPanel: React.FC = () => {
       u8();
       u9();
       u10();
+      u11();
+      u12();
     };
   }, [authReady, isAdmin]);
 
@@ -283,13 +317,25 @@ export const AdminPanel: React.FC = () => {
   };
 
   const pendingCommentsCount = allComments.filter((c) => c.status === 'pending').length;
+  const pendingVoicesCount = territoryVoices.filter((v) => v.status === 'pending').length;
   const pendingTicketsCount = tickets.filter((t) => t.status === 'pending').length;
   const newTipsCount = tips.filter((t) => t.status === 'new').length;
   const inboxAlertCount = pendingTicketsCount + newTipsCount;
   const publishedPostsCount = allPostsForAdmin.filter((p) => p.status === 'published').length;
   const reviewQueueCount = allPostsForAdmin.filter((p) => p.status === 'in_review').length;
 
-  const navGroups = useMemo(
+  const navGroups = useMemo<
+    Array<{
+      title: string;
+      items: Array<{
+        id: AdminTab;
+        label: string;
+        badge?: number;
+        alert?: boolean;
+        icon: React.ComponentType<{ className?: string }>;
+      }>;
+    }>
+  >(
     () => [
       {
         title: 'Editorial',
@@ -301,13 +347,26 @@ export const AdminPanel: React.FC = () => {
             icon: FileText,
           },
           { id: 'frontpage' as AdminTab, label: 'Portada y vitrina', icon: LayoutGrid },
+          {
+            id: 'editions' as AdminTab,
+            label: 'Portada de la semana',
+            badge: weeklyEditionsAdmin.length > 0 ? weeklyEditionsAdmin.length : undefined,
+            icon: Newspaper,
+          },
           { id: 'texts' as AdminTab, label: 'Textos y módulos', icon: Type },
-          { id: 'taxonomy' as AdminTab, label: 'Categorías y series', icon: FolderTree },
+          { id: 'taxonomy' as AdminTab, label: 'Categorías y expedientes', icon: FolderTree },
         ],
       },
       {
         title: 'Comunidad',
         items: [
+          {
+            id: 'voices' as AdminTab,
+            label: 'Voces del territorio',
+            badge: pendingVoicesCount > 0 ? pendingVoicesCount : territoryVoices.length || undefined,
+            alert: pendingVoicesCount > 0,
+            icon: Mic,
+          },
           {
             id: 'collaborators' as AdminTab,
             label: 'Colaboradores',
@@ -356,6 +415,9 @@ export const AdminPanel: React.FC = () => {
     ],
     [
       allPostsForAdmin.length,
+      weeklyEditionsAdmin.length,
+      pendingVoicesCount,
+      territoryVoices.length,
       allCollaborators.length,
       pendingCommentsCount,
       inboxAlertCount,
@@ -930,12 +992,34 @@ export const AdminPanel: React.FC = () => {
             </Suspense>
           )}
 
+          {tab === 'editions' && (
+            <WeeklyEditionsAdminTab
+              editions={weeklyEditionsAdmin}
+              allPostsForAdmin={allPostsForAdmin}
+              siteConfig={siteConfig}
+              adminUid={firebaseUser.uid}
+              adminActorName={adminActorName}
+              onNavigate={navigate}
+              onNotify={notify}
+            />
+          )}
+
+          {tab === 'voices' && (
+            <TerritoryVoicesAdminTab
+              voices={territoryVoices}
+              adminUid={firebaseUser.uid}
+              adminActorName={adminActorName}
+              onNotify={notify}
+            />
+          )}
+
           {tab === 'taxonomy' && (
             <TaxonomyTab
               categories={categories}
               seriesList={seriesList}
               adminUid={firebaseUser.uid}
               adminActorName={adminActorName}
+              onNavigate={navigate}
               onNotify={notify}
             />
           )}

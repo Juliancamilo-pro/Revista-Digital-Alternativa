@@ -509,6 +509,23 @@ export interface Category {
   updatedAt?: unknown;
 }
 
+export type ExpedienteCaseStatus = 'open' | 'answered' | 'closed';
+
+export interface ExpedienteTimelineEntry {
+  id: string;
+  date: string;
+  title: string;
+  detail: string;
+}
+
+export interface ExpedienteDocument {
+  id: string;
+  title: string;
+  url: string;
+  kind?: string;
+  date?: string;
+}
+
 export interface SeriesItem {
   id: string;
   title: string;
@@ -516,6 +533,56 @@ export interface SeriesItem {
   description: string;
   coverImage?: string;
   featured: boolean;
+  /** Fase 2: Expedientes abiertos */
+  caseStatus?: ExpedienteCaseStatus;
+  subjectEntity?: string;
+  questionsSentAt?: string;
+  responseReceivedAt?: string;
+  timeline?: ExpedienteTimelineEntry[];
+  documents?: ExpedienteDocument[];
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+/** Fase 3: Voces del territorio (Tolima) */
+export type TerritoryVoiceFormat = 'text' | 'audio';
+export type TerritoryVoiceStatus = 'pending' | 'approved' | 'rejected' | 'withdrawn';
+
+export interface TerritoryVoice {
+  id: string;
+  municipality: string;
+  subregion?: string;
+  format: TerritoryVoiceFormat;
+  title: string;
+  bodyText: string;
+  audioUrl?: string;
+  audioDurationSec?: number;
+  publishName: boolean;
+  authorName?: string;
+  consentAccepted: boolean;
+  withdrawalCode: string;
+  status: TerritoryVoiceStatus;
+  createdAt?: unknown;
+  reviewedAt?: unknown;
+  reviewedByUid?: string;
+}
+
+/** Fase 4: Portada de la semana (ediciones numeradas) */
+export type WeeklyEditionTheme = 'ink' | 'paper' | 'crimson';
+
+export interface WeeklyEdition {
+  id: string;
+  editionNumber: number;
+  slug: string;
+  headline: string;
+  subheadline?: string;
+  dateLabel: string;
+  publishedDate: string;
+  themeStyle?: WeeklyEditionTheme;
+  featuredPostId?: string;
+  postIds: string[];
+  editorNote?: string;
+  status: 'draft' | 'published';
   createdAt?: unknown;
   updatedAt?: unknown;
 }

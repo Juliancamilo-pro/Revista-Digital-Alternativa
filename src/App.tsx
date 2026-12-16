@@ -39,6 +39,12 @@ const AdminPanel = lazy(() => import('./components/AdminPanel').then((m) => ({ d
 const TolimaHeritagePage = lazy(() =>
   import('./components/TolimaHeritagePage').then((m) => ({ default: m.TolimaHeritagePage }))
 );
+const ExpedientesPage = lazy(() =>
+  import('./components/ExpedientesPage').then((m) => ({ default: m.ExpedientesPage }))
+);
+const WeeklyEditionsPage = lazy(() =>
+  import('./components/WeeklyEditionsPage').then((m) => ({ default: m.WeeklyEditionsPage }))
+);
 const AboutPage = lazy(() => import('./components/StaticPages').then((m) => ({ default: m.AboutPage })));
 const BookmarksPage = lazy(() => import('./components/StaticPages').then((m) => ({ default: m.BookmarksPage })));
 const CollaboratorProfilePage = lazy(() =>
@@ -185,6 +191,14 @@ const EditorialRouter: React.FC = () => {
     view = <SearchPage initialSeriesSlug={segments[1] ? decodeURIComponent(segments[1]) : undefined} />;
   } else if (segments[0] === 'buscar') {
     view = <SearchPage />;
+  } else if (segments[0] === 'expedientes') {
+    view = <ExpedientesPage />;
+  } else if (segments[0] === 'expediente' && segments[1]) {
+    view = <ExpedientesPage slug={decodeURIComponent(segments[1])} />;
+  } else if (segments[0] === 'ediciones') {
+    view = <WeeklyEditionsPage />;
+  } else if (segments[0] === 'edicion' && segments[1]) {
+    view = <WeeklyEditionsPage slug={decodeURIComponent(segments[1])} />;
   } else if (segments[0] === 'tolima') {
     view = <TolimaHeritagePage />;
   } else if (segments[0] === 'apoyar') {
