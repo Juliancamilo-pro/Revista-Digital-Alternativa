@@ -160,7 +160,7 @@ export const DailyBriefingModal: React.FC = () => {
                   setBriefingModalOpen(false);
                 }}
                 aria-label="Cerrar resumen del día"
-                className="w-9 h-9 rounded-sm border border-neutral-700 text-neutral-300 hover:text-white hover:border-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                className="w-9 h-9 rounded-lg border border-white/15 text-neutral-300 hover:text-white hover:bg-white/10 flex items-center justify-center cursor-pointer shrink-0 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>

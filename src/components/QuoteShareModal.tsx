@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, Copy, Download, Share2 } from 'lucide-react';
-import { DEFAULT_BRAND_LOGO_URL, resolveBrandLogoUrl } from '../lib/utils';
+import { drawBrandMarkOnCanvas } from './BrandMark';
 import { EditorialButton, EditorialModal, EditorialNotice } from './ui/EditorialPrimitives';
 
 type QuoteCardTheme = 'ink' | 'paper' | 'crimson';
@@ -116,26 +116,6 @@ function wrapCanvasLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: 
   return lines;
 }
 
-function loadImageWithCors(src: string): Promise<HTMLImageElement | null> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = src;
-  });
-}
-
-async function loadBrandLogoForCanvas(preferredUrl?: string): Promise<HTMLImageElement | null> {
-  const resolved = resolveBrandLogoUrl(preferredUrl);
-  const primary = await loadImageWithCors(resolved);
-  if (primary) return primary;
-  if (resolved !== DEFAULT_BRAND_LOGO_URL) {
-    return loadImageWithCors(DEFAULT_BRAND_LOGO_URL);
-  }
-  return null;
-}
-
 function drawRoundedRectPath(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -188,7 +168,6 @@ export const QuoteShareModal: React.FC<QuoteShareModalProps> = ({
       } catch {
         // continuar con fuentes disponibles
       }
-      const logoImg = await loadBrandLogoForCanvas(logoUrl);
       if (cancelled) return;
 
       const canvas = canvasRef.current;
@@ -348,35 +327,30 @@ export const QuoteShareModal: React.FC<QuoteShareModalProps> = ({
       ctx.lineTo(width - 42, footerTop);
       ctx.stroke();
 
-      const logoSize = 114;
+      const logoSize = 104;
       const logoX = padX;
       const logoY = footerTop + Math.round((footerHeight - logoSize) / 2);
 
-      // Marco limpio y sombra sutil para el logo
+      // Monograma vectorial oficial nítido (sin marco blanco innecesario)
       ctx.save();
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.25)';
-      ctx.shadowBlur = 14;
-      ctx.shadowOffsetY = 4;
-      ctx.fillStyle = '#FFFFFF';
-      drawRoundedRectPath(ctx, logoX, logoY, logoSize, logoSize, 8);
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.24)';
+      ctx.shadowBlur = 16;
+      ctx.shadowOffsetY = 5;
+      drawRoundedRectPath(ctx, logoX, logoY, logoSize, logoSize, 12);
+      ctx.fillStyle = '#111113';
       ctx.fill();
       ctx.restore();
 
-      if (logoImg) {
-        ctx.save();
-        drawRoundedRectPath(ctx, logoX, logoY, logoSize, logoSize, 8);
-        ctx.clip();
-        ctx.drawImage(logoImg, logoX, logoY, logoSize, logoSize);
-        ctx.restore();
-      } else {
-        ctx.fillStyle = '#111111';
-        ctx.font = '800 52px "Barlow Condensed", sans-serif';
-        ctx.fillText('R', logoX + 38, logoY + 74);
-      }
+      drawBrandMarkOnCanvas(ctx, logoX, logoY, logoSize, {
+        primaryColor: primaryColor || '#C81E1E',
+        darkColor: '#111113',
+        goldColor: '#EAB308',
+        radius: 12,
+      });
 
       ctx.strokeStyle = palette.logoBorder;
-      ctx.lineWidth = 2;
-      drawRoundedRectPath(ctx, logoX, logoY, logoSize, logoSize, 8);
+      ctx.lineWidth = 1.5;
+      drawRoundedRectPath(ctx, logoX, logoY, logoSize, logoSize, 12);
       ctx.stroke();
 
       // Texto de pie junto al logo (titular de la nota + medio)

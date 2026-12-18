@@ -167,7 +167,7 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
   if (variant === 'horizontal') {
     return (
       <article
-        className={`group h-full rounded-md border border-[var(--editorial-border)] bg-[var(--editorial-surface)] overflow-hidden grid grid-cols-12 hover:border-[var(--editorial-primary)]/60 hover:-translate-y-0.5 transition-all duration-200 ${
+        className={`group h-full rounded-xl border border-[var(--editorial-border)] bg-[var(--editorial-surface)] overflow-hidden grid grid-cols-12 hover:border-[var(--editorial-border-strong)] hover:-translate-y-0.5 transition-all duration-200 ${
           showHoverEffects ? 'theme-card-hover-glow' : ''
         }`}
       >
@@ -224,7 +224,7 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
   if (variant === 'opinion') {
     return (
       <article
-        className={`group relative h-full rounded-md editorial-double-rule-crimson border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-5 sm:p-6 flex flex-col justify-between hover:border-[var(--editorial-primary)]/60 hover:-translate-y-0.5 transition-all duration-200 overflow-hidden ${
+        className={`group relative h-full rounded-xl editorial-double-rule-crimson border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-5 sm:p-6 flex flex-col justify-between hover:border-[var(--editorial-border-strong)] hover:-translate-y-0.5 transition-all duration-200 overflow-hidden ${
           showHoverEffects ? 'theme-card-hover-glow' : ''
         }`}
       >
@@ -308,7 +308,7 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
 
   return (
     <article
-      className={`group h-full flex flex-col rounded-md overflow-hidden border border-[var(--editorial-border)] bg-[var(--editorial-surface)] hover:border-[var(--editorial-primary)]/60 hover:-translate-y-0.5 transition-all duration-200 ${
+      className={`group h-full flex flex-col rounded-xl overflow-hidden border border-[var(--editorial-border)] bg-[var(--editorial-surface)] hover:border-[var(--editorial-border-strong)] hover:-translate-y-0.5 transition-all duration-200 ${
         showHoverEffects ? 'theme-card-hover-glow' : ''
       }`}
     >

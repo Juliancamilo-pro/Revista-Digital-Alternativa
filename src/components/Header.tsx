@@ -27,7 +27,7 @@ import { useAuth } from '../context/AuthContext';
 import { useDataSaver } from '../context/DataSaverContext';
 import { FontSizeScale, PaperTheme, useSite } from '../context/SiteContext';
 import { db } from '../lib/firebase';
-import { resolveBrandLogoUrl } from '../lib/utils';
+import { BrandMark } from './BrandMark';
 import { EDITORIAL_CONTAINER_CLASS } from './ui/EditorialPrimitives';
 import { EDITORIAL_EASE, useEditorialMotionDisabled } from './ui/EditorialMotion';
 import { ChatRoom, DataSaverMode } from '../types/editorial';
@@ -145,7 +145,6 @@ export const Header: React.FC = () => {
 
   const ribbonCategories = categories.filter((c) => !c.parentId).slice(0, 5);
   const compactCategories = categories.filter((c) => !c.parentId).slice(0, 4);
-  const logoSrc = resolveBrandLogoUrl(siteConfig.logoUrl);
 
   const editionBadge = siteConfig.uiTexts?.headerEditionBadge || 'Edición del día';
   const editionNumber = siteConfig.uiTexts?.headerEditionNumber || 'N.º 042';
@@ -204,10 +203,10 @@ export const Header: React.FC = () => {
         aria-expanded={prefsOpen}
         aria-label="Preferencias de lectura, papel y ahorro de datos"
         title="Preferencias de lectura, papel y red"
-        className={`inline-flex items-center justify-center gap-1.5 min-w-[38px] h-9 px-2.5 rounded-sm border text-[11px] font-display font-bold uppercase tracking-wider whitespace-nowrap cursor-pointer transition-colors ${
+        className={`inline-flex items-center justify-center gap-1.5 min-w-[36px] h-9 px-2.5 rounded-lg text-[12px] font-display font-semibold tracking-[0.03em] whitespace-nowrap cursor-pointer transition-colors ${
           prefsOpen || isDataSaverActive || paperTheme === 'sepia'
-            ? 'border-[var(--editorial-primary)] text-[var(--editorial-primary)] bg-[var(--editorial-primary)]/8'
-            : 'border-[var(--editorial-border)] bg-[var(--editorial-surface)] text-[var(--editorial-ink)] hover:border-[var(--editorial-ink)]/50'
+            ? 'bg-[var(--editorial-primary)]/10 text-[var(--editorial-primary)]'
+            : 'text-[var(--editorial-muted)] hover:text-[var(--editorial-ink)] hover:bg-[var(--editorial-surface-subtle)]'
         }`}
       >
         <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -331,12 +330,12 @@ export const Header: React.FC = () => {
           onClick={() => setAccountOpen((v) => !v)}
           aria-expanded={accountOpen}
           aria-label="Menú de cuenta editorial"
-          className={`inline-flex items-center gap-2 h-9 px-3 rounded-sm text-xs font-display font-bold uppercase tracking-wider whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+          className={`inline-flex items-center gap-2 h-9 px-3 rounded-lg text-[12.5px] font-display font-semibold tracking-[0.02em] whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
             isAdmin
-              ? 'bg-[var(--editorial-ink)] text-[var(--editorial-paper)] hover:opacity-90'
+              ? 'bg-[var(--editorial-ink)] text-[var(--editorial-paper)] hover:opacity-88'
               : isCollaborator
               ? 'bg-[var(--editorial-primary)] text-white hover:bg-[var(--editorial-accent)]'
-              : 'border border-[var(--editorial-border-strong)] bg-[var(--editorial-surface)] text-[var(--editorial-ink)] hover:border-[var(--editorial-primary)]'
+              : 'border border-[var(--editorial-border-strong)] bg-transparent text-[var(--editorial-ink)] hover:border-[var(--editorial-ink)]'
           }`}
         >
           {isAdmin ? (
@@ -452,14 +451,14 @@ export const Header: React.FC = () => {
           onClick={() => handleNav('/favoritos')}
           aria-label="Biblioteca, historial y citas"
           title="Biblioteca, historial y citas"
-          className="w-9 h-9 flex items-center justify-center rounded-sm border border-[var(--editorial-border)] bg-[var(--editorial-surface)] text-[var(--editorial-ink)] hover:border-[var(--editorial-primary)] hover:text-[var(--editorial-primary)] cursor-pointer transition-colors"
+          className="w-9 h-9 flex items-center justify-center rounded-lg text-[var(--editorial-muted)] hover:text-[var(--editorial-ink)] hover:bg-[var(--editorial-surface-subtle)] cursor-pointer transition-colors"
         >
           <History className="w-4 h-4" aria-hidden="true" />
         </button>
         <button
           type="button"
           onClick={() => setAuthModalOpen(true)}
-          className="inline-flex items-center justify-center h-9 px-4 rounded-sm bg-[var(--editorial-primary)] hover:bg-[var(--editorial-accent)] text-white text-xs font-display font-bold uppercase tracking-wider whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+          className="inline-flex items-center justify-center h-9 px-4 rounded-lg bg-[var(--editorial-ink)] hover:bg-[var(--editorial-primary)] text-[var(--editorial-paper)] hover:text-white text-[12.5px] font-display font-semibold tracking-[0.03em] whitespace-nowrap shrink-0 transition-colors cursor-pointer active:scale-[0.98]"
         >
           Ingresar
         </button>
@@ -638,14 +637,7 @@ export const Header: React.FC = () => {
               >
                 <span className="relative inline-flex shrink-0">
                   <ThemeLogoAccent />
-                  <img
-                    src={logoSrc}
-                    alt={siteConfig.siteName}
-                    width={38}
-                    height={38}
-                    referrerPolicy="no-referrer"
-                    className="h-9 w-9 shrink-0 rounded-sm object-cover bg-white border border-[var(--editorial-border-strong)]"
-                  />
+                  <BrandMark size={34} rounded="md" title={siteConfig.siteName} />
                 </span>
                 <span className="font-display text-lg sm:text-xl font-extrabold uppercase tracking-tight leading-none text-[var(--editorial-ink)] truncate">
                   {siteConfig.siteName}
@@ -685,41 +677,39 @@ export const Header: React.FC = () => {
               }}
               className="hidden lg:flex flex-col items-center text-center group shrink-0 px-2"
             >
-              <span className="flex items-center gap-3">
+              <span className="flex items-center gap-3.5">
                 <span className="relative inline-flex shrink-0">
                   <ThemeLogoAccent />
-                  <img
-                    src={logoSrc}
-                    alt={siteConfig.siteName}
-                    width={46}
-                    height={46}
-                    referrerPolicy="no-referrer"
-                    className="h-11 w-11 shrink-0 rounded-sm object-cover bg-white border border-[var(--editorial-border-strong)] group-hover:border-[var(--editorial-primary)] transition-colors shadow-xs"
+                  <BrandMark
+                    size={42}
+                    rounded="md"
+                    title={siteConfig.siteName}
+                    className="shadow-xs transition-transform duration-200 group-hover:scale-[1.03]"
                   />
                 </span>
-                <span className="font-display text-[2rem] xl:text-[2.35rem] font-extrabold uppercase tracking-tight leading-none text-[var(--editorial-ink)] group-hover:text-[var(--editorial-primary)] transition-colors whitespace-nowrap">
+                <span className="font-display text-[2rem] xl:text-[2.35rem] font-extrabold uppercase tracking-[-0.015em] leading-none text-[var(--editorial-ink)] group-hover:text-[var(--editorial-primary)] transition-colors whitespace-nowrap">
                   {siteConfig.siteName}
                 </span>
               </span>
-              <span className="mt-1.5 text-[10.5px] font-display font-bold uppercase tracking-[0.13em] leading-snug text-[var(--editorial-muted)] max-w-[34rem] xl:max-w-[44rem] text-balance">
+              <span className="mt-1.5 text-[11px] font-display font-medium tracking-[0.14em] uppercase leading-snug text-[var(--editorial-muted)] max-w-[34rem] xl:max-w-[44rem] text-balance">
                 {siteConfig.tagline || 'Periodismo independiente desde Flandes, Tolima, para Colombia'}
               </span>
             </a>
 
-            {/* Derecha: Botonera ordenada, espaciosa y sin ruido */}
-            <div className="flex items-center justify-end gap-2 lg:flex-1 shrink-0">
+            {/* Derecha: Botonera minimalista y aireada */}
+            <div className="flex items-center justify-end gap-1.5 lg:flex-1 shrink-0">
               <button
                 type="button"
                 onClick={() => setCommandPaletteOpen(true)}
                 aria-label="Abrir explorador rápido (Ctrl+K)"
                 title="Explorador rápido de artículos, autores y secciones (Ctrl+K)"
-                className="inline-flex items-center justify-center gap-2 min-w-[38px] h-9 px-2.5 xl:px-3 rounded-sm border border-[var(--editorial-border)] bg-[var(--editorial-surface)] text-[var(--editorial-ink)] hover:border-[var(--editorial-primary)] cursor-pointer transition-colors"
+                className="inline-flex items-center justify-center gap-2 min-w-[36px] h-9 px-2.5 xl:px-3 rounded-lg text-[var(--editorial-muted)] hover:text-[var(--editorial-ink)] hover:bg-[var(--editorial-surface-subtle)] cursor-pointer transition-colors"
               >
-                <Search className="w-3.5 h-3.5 text-[var(--editorial-primary)] shrink-0" aria-hidden="true" />
-                <span className="hidden xl:inline font-display text-[11px] font-bold uppercase tracking-wider text-[var(--editorial-muted)]">
-                  Explorar
+                <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="hidden xl:inline font-display text-[12px] font-semibold tracking-[0.03em]">
+                  Buscar
                 </span>
-                <kbd className="hidden md:inline-flex items-center font-tabular text-[10px] font-bold text-[var(--editorial-muted)] border border-[var(--editorial-border)] bg-[var(--editorial-surface-subtle)] rounded-xs px-1.5 py-0.5 leading-none">
+                <kbd className="hidden md:inline-flex items-center font-tabular text-[10px] font-medium text-[var(--editorial-muted)] border border-[var(--editorial-border)] rounded px-1.5 py-0.5 leading-none">
                   ⌘K
                 </kbd>
               </button>
@@ -729,7 +719,7 @@ export const Header: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleNav('/apoyar')}
-                className="hidden xl:inline-flex items-center gap-1.5 h-9 px-3 rounded-sm border border-[var(--editorial-primary)]/45 bg-[var(--editorial-primary)]/8 hover:bg-[var(--editorial-primary)] text-[var(--editorial-primary)] hover:text-white text-[11px] font-display font-extrabold uppercase tracking-wider whitespace-nowrap cursor-pointer transition-colors"
+                className="hidden xl:inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-[var(--editorial-primary)] hover:bg-[var(--editorial-primary)]/8 text-[12.5px] font-display font-semibold tracking-[0.03em] whitespace-nowrap cursor-pointer transition-colors"
               >
                 <HeartHandshake className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Apoyar</span>
@@ -929,14 +919,7 @@ export const Header: React.FC = () => {
             }}
             className="flex items-center gap-2.5 min-w-0 shrink-0 group"
           >
-            <img
-              src={logoSrc}
-              alt={siteConfig.siteName}
-              width={34}
-              height={34}
-              referrerPolicy="no-referrer"
-              className="h-8 w-8 shrink-0 rounded-sm object-cover bg-white border border-[var(--editorial-border-strong)]"
-            />
+            <BrandMark size={30} rounded="md" title={siteConfig.siteName} />
             <span className="font-display text-base sm:text-lg font-extrabold uppercase tracking-tight leading-none text-[var(--editorial-ink)] group-hover:text-[var(--editorial-primary)] transition-colors truncate whitespace-nowrap">
               {siteConfig.siteName}
             </span>
@@ -1010,19 +993,19 @@ export const Header: React.FC = () => {
               onClick={() => setBriefingModalOpen(true)}
               aria-label="Abrir resumen del día en 2 minutos"
               title="Resumen del día en 2 min"
-              className="hidden md:inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-sm border border-[var(--editorial-border)] bg-[var(--editorial-surface)] text-[var(--editorial-ink)] hover:border-[var(--editorial-primary)] hover:text-[var(--editorial-primary)] text-[11px] font-display font-bold uppercase tracking-wider cursor-pointer transition-colors"
+              className="hidden md:inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-lg text-[var(--editorial-muted)] hover:text-[var(--editorial-ink)] hover:bg-[var(--editorial-surface-subtle)] text-[12px] font-display font-semibold tracking-[0.03em] cursor-pointer transition-colors"
             >
-              <Newspaper className="w-3.5 h-3.5 text-[var(--editorial-primary)]" aria-hidden="true" />
+              <Newspaper className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span className="hidden xl:inline">Resumen</span>
             </button>
             <button
               type="button"
               onClick={() => setCommandPaletteOpen(true)}
               aria-label="Abrir explorador rápido (Ctrl+K)"
-              className="inline-flex items-center justify-center gap-1.5 min-w-[38px] h-9 px-2.5 rounded-sm border border-[var(--editorial-border)] bg-[var(--editorial-surface)] text-[var(--editorial-ink)] hover:border-[var(--editorial-primary)] cursor-pointer transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 min-w-[36px] h-9 px-2.5 rounded-lg text-[var(--editorial-muted)] hover:text-[var(--editorial-ink)] hover:bg-[var(--editorial-surface-subtle)] cursor-pointer transition-colors"
             >
-              <Search className="w-3.5 h-3.5 text-[var(--editorial-primary)]" aria-hidden="true" />
-              <kbd className="hidden md:inline font-tabular text-[10px] font-bold text-[var(--editorial-muted)]">
+              <Search className="w-4 h-4" aria-hidden="true" />
+              <kbd className="hidden md:inline font-tabular text-[10px] font-medium border border-[var(--editorial-border)] rounded px-1.5 py-0.5 leading-none">
                 ⌘K
               </kbd>
             </button>

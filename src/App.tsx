@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { RefreshCw, WifiOff, X } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { AuthModal } from './components/AuthModal';
@@ -8,6 +8,7 @@ import { EditorialPageSkeleton } from './components/EditorialSkeletons';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
+import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
 import { MiniAudioPlayer } from './components/MiniAudioPlayer';
 import { MobileBottomBar } from './components/MobileBottomBar';
 import { OfflineIndicator } from './components/PWAInstallButton';
@@ -170,10 +171,42 @@ const EditorialNotFoundView: React.FC = () => {
 };
 
 const EditorialRouter: React.FC = () => {
-  const { currentPath } = useSite();
+  const { currentPath, navigate } = useSite();
   const { autoNotice, dismissAutoNotice, isDataSaverActive } = useDataSaver();
   const { currentTrack } = useMediaPlayer();
   const { needsRefresh, applyUpdate, dismissUpdate } = usePWAUpdate();
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+
+  useEffect(() => {
+    const onOpenEvent = () => setShortcutsOpen(true);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key === '?') {
+        e.preventDefault();
+        setShortcutsOpen((prev) => !prev);
+      } else if (e.key === '/') {
+        e.preventDefault();
+        navigate('/buscar');
+      }
+    };
+    window.addEventListener('rda:open-shortcuts', onOpenEvent);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('rda:open-shortcuts', onOpenEvent);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [navigate]);
+
   const pathname = currentPath.split('?')[0].replace(/\/+$/, '') || '/';
   const segments = pathname.split('/').filter(Boolean);
 
@@ -265,6 +298,7 @@ const EditorialRouter: React.FC = () => {
       <AuthModal />
       <CommandPalette />
       <DailyBriefingModal />
+      <KeyboardShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <ScrollToTopButton />
       <OfflineIndicator />
       <ThemePreviewFloatingBar />
@@ -276,9 +310,9 @@ const EditorialRouter: React.FC = () => {
         <div
           role="status"
           aria-live="polite"
-          className={`print-hidden fixed ${currentTrack ? 'bottom-24' : 'bottom-4'} left-4 z-50 max-w-sm rounded-md border border-[var(--editorial-primary)]/50 bg-[#111112] text-white px-4 py-3 shadow-2xl space-y-2.5 text-xs`}
+          className={`print-hidden fixed ${currentTrack ? 'bottom-24' : 'bottom-4'} left-4 z-50 max-w-sm rounded-xl border border-white/15 bg-[#111113] text-white px-4 py-3.5 shadow-2xl space-y-2.5 text-xs`}
         >
-          <p className="font-display font-bold uppercase tracking-wider text-white">
+          <p className="font-display text-[13px] font-semibold text-white">
             Hay una nueva edición disponible
           </p>
           <p className="text-neutral-300 leading-relaxed">
@@ -288,7 +322,7 @@ const EditorialRouter: React.FC = () => {
             <button
               type="button"
               onClick={() => applyUpdate()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-sm bg-[var(--editorial-primary)] hover:bg-[var(--editorial-accent)] text-white font-display font-bold uppercase tracking-wider cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[var(--editorial-primary)] hover:bg-[var(--editorial-accent)] text-white font-display font-semibold cursor-pointer transition-colors"
             >
               <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Actualizar</span>
@@ -296,7 +330,7 @@ const EditorialRouter: React.FC = () => {
             <button
               type="button"
               onClick={dismissUpdate}
-              className="px-3 py-1.5 rounded-sm border border-neutral-700 text-neutral-300 hover:text-white font-display font-bold uppercase tracking-wider cursor-pointer"
+              className="px-3 py-1.5 rounded-lg border border-white/15 text-neutral-300 hover:text-white font-display font-semibold cursor-pointer transition-colors"
             >
               Después
             </button>

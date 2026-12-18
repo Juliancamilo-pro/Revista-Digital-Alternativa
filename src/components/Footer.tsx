@@ -10,7 +10,8 @@ import {
   isArticleAlertsSupported,
   requestArticleAlertsPermission,
 } from '../lib/notifications';
-import { downloadTextFile, generateId, generateRssXml, generateSitemapXml, resolveBrandLogoUrl, sanitizeExternalUrl } from '../lib/utils';
+import { downloadTextFile, generateId, generateRssXml, generateSitemapXml, sanitizeExternalUrl } from '../lib/utils';
+import { BrandMark } from './BrandMark';
 import { ThemeFooterBorder } from './themes/ThemeFooterBorder';
 import { EDITORIAL_CONTAINER_CLASS } from './ui/EditorialPrimitives';
 
@@ -121,14 +122,7 @@ export const Footer: React.FC = () => {
           {/* Colofón y manifiesto */}
           <div className="lg:col-span-4 space-y-4 text-center md:text-left">
             <div className="flex flex-col md:flex-row items-center md:items-start gap-3.5">
-              <img
-                src={resolveBrandLogoUrl(siteConfig.logoUrl)}
-                alt={siteConfig.siteName}
-                width={56}
-                height={56}
-                referrerPolicy="no-referrer"
-                className="w-14 h-14 rounded-sm object-cover bg-white border border-neutral-700 shrink-0 shadow-sm"
-              />
+              <BrandMark size={52} rounded="md" title={siteConfig.siteName} className="shadow-sm ring-1 ring-white/10" />
               <div className="space-y-1.5 min-w-0">
                 <p className="font-display text-[11px] font-bold uppercase tracking-[0.16em] text-amber-300">
                   {footerOriginLine}
@@ -145,7 +139,7 @@ export const Footer: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setCommandPaletteOpen(true)}
-                className="inline-flex items-center gap-2 min-h-[36px] px-3.5 py-1.5 rounded-sm bg-neutral-900 border border-neutral-700 hover:border-[var(--editorial-primary)] text-neutral-200 hover:text-white text-xs font-display font-bold uppercase tracking-wider cursor-pointer transition-colors"
+                className="inline-flex items-center gap-2 min-h-[36px] px-3.5 py-1.5 rounded-lg bg-white/5 border border-white/12 hover:border-white/30 hover:bg-white/10 text-neutral-200 hover:text-white text-[12px] font-display font-semibold tracking-[0.03em] cursor-pointer transition-colors"
               >
                 <Search className="w-3.5 h-3.5 text-[var(--editorial-primary)]" aria-hidden="true" />
                 <span>Explorador rápido</span>
@@ -384,7 +378,7 @@ export const Footer: React.FC = () => {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full min-h-[44px] py-2.5 px-4 rounded-sm bg-[var(--editorial-primary)] hover:bg-[var(--editorial-accent)] text-white font-display font-bold uppercase tracking-wider text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                className="w-full min-h-[42px] py-2.5 px-4 rounded-lg bg-[var(--editorial-primary)] hover:bg-[var(--editorial-accent)] text-white font-display font-semibold tracking-[0.04em] text-[13px] transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 active:scale-[0.985]"
               >
                 <Mail className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{submitting ? 'Suscribiendo...' : footerNewsletterCta}</span>

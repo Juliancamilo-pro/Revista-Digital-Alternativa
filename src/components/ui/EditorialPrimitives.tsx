@@ -40,21 +40,21 @@ export const EditorialButton: React.FC<EditorialButtonProps> = ({
 }) => {
   const sizeClass =
     size === 'sm'
-      ? 'px-3.5 py-1.5 text-[11px] min-h-[36px]'
+      ? 'px-3.5 py-1.5 text-[12px] min-h-[34px]'
       : size === 'lg'
-      ? 'px-6 py-3 text-xs min-h-[46px]'
-      : 'px-4.5 py-2 text-xs min-h-[40px]';
+      ? 'px-6 py-2.5 text-[13px] min-h-[46px]'
+      : 'px-4.5 py-2 text-[12.5px] min-h-[38px]';
 
   const variantClass =
     variant === 'primary'
-      ? 'bg-[var(--editorial-primary)] hover:bg-[var(--editorial-accent)] hover:-translate-y-px active:translate-y-0 active:scale-[0.985] text-white border border-transparent'
+      ? 'bg-[var(--editorial-primary)] hover:bg-[var(--editorial-accent)] text-white border border-transparent shadow-[0_1px_2px_rgba(185,28,28,0.18)] active:scale-[0.98]'
       : variant === 'ink'
-      ? 'bg-[var(--editorial-ink)] text-[var(--editorial-paper)] hover:opacity-90 hover:-translate-y-px active:translate-y-0 active:scale-[0.985] border border-transparent'
+      ? 'bg-[var(--editorial-ink)] text-[var(--editorial-paper)] hover:opacity-88 border border-transparent active:scale-[0.98]'
       : variant === 'secondary'
-      ? 'bg-[var(--editorial-surface)] text-[var(--editorial-ink)] border border-[var(--editorial-border)] hover:border-[var(--editorial-ink)] hover:text-[var(--editorial-primary)] hover:-translate-y-px active:translate-y-0 active:scale-[0.985]'
+      ? 'bg-transparent text-[var(--editorial-ink)] border border-[var(--editorial-border-strong)] hover:border-[var(--editorial-ink)] hover:bg-[var(--editorial-surface-subtle)] active:scale-[0.98]'
       : variant === 'danger'
-      ? 'bg-red-700 hover:bg-red-800 hover:-translate-y-px active:translate-y-0 active:scale-[0.985] text-white border border-transparent'
-      : 'text-[var(--editorial-ink)] border border-transparent hover:bg-[var(--editorial-surface-subtle)] active:scale-[0.985]';
+      ? 'bg-red-700 hover:bg-red-800 text-white border border-transparent active:scale-[0.98]'
+      : 'text-[var(--editorial-muted)] border border-transparent hover:text-[var(--editorial-ink)] hover:bg-[var(--editorial-surface-subtle)] active:scale-[0.98]';
 
   const isDisabled = Boolean(disabled || loading);
 
@@ -63,10 +63,10 @@ export const EditorialButton: React.FC<EditorialButtonProps> = ({
       type={type}
       disabled={isDisabled}
       aria-busy={loading || undefined}
-      className={`inline-flex items-center justify-center gap-2 rounded-sm font-display font-bold uppercase tracking-[0.11em] transition-all duration-150 cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed disabled:hover:translate-y-0 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--editorial-primary)] ${sizeClass} ${variantClass} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-lg font-display font-semibold tracking-[0.04em] transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--editorial-primary)] ${sizeClass} ${variantClass} ${className}`}
       {...rest}
     >
-      {loading && <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />}
+      {loading && <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />}
       {children}
     </button>
   );
@@ -89,10 +89,10 @@ export const FilterChip: React.FC<FilterChipProps> = ({
     type="button"
     onClick={onClick}
     aria-pressed={active}
-    className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 min-h-[36px] rounded-sm text-xs font-display font-bold uppercase tracking-[0.1em] border transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--editorial-primary)] ${
+    className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 min-h-[34px] rounded-lg text-[12px] font-display font-semibold tracking-[0.03em] border transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--editorial-primary)] ${
       active
         ? 'bg-[var(--editorial-ink)] text-[var(--editorial-paper)] border-[var(--editorial-ink)]'
-        : 'bg-transparent text-[var(--editorial-ink)] border-[var(--editorial-border)] hover:border-[var(--editorial-ink)] hover:text-[var(--editorial-primary)]'
+        : 'bg-transparent text-[var(--editorial-muted)] border-[var(--editorial-border)] hover:border-[var(--editorial-ink)]/50 hover:text-[var(--editorial-ink)]'
     } ${className}`}
   >
     {children}
@@ -493,4 +493,4 @@ export const EditorialStatCard: React.FC<EditorialStatCardProps> = ({
 };
 
 export const editorialInputClass =
-  'w-full min-h-[44px] px-3.5 py-2.5 rounded-md bg-[var(--editorial-paper)] text-[var(--editorial-ink)] border border-[var(--editorial-border)] text-sm placeholder:text-[var(--editorial-muted)]/75 focus:outline-none focus:border-[var(--editorial-ink)] focus:ring-2 focus:ring-[var(--editorial-primary)]/15 transition-colors disabled:opacity-60 disabled:cursor-not-allowed';
+  'w-full min-h-[46px] px-3.5 py-2.5 rounded-lg bg-[var(--editorial-paper)] text-[var(--editorial-ink)] border border-[var(--editorial-border)] hover:border-[var(--editorial-border-strong)] text-sm placeholder:text-[var(--editorial-muted)]/65 focus:outline-none focus:border-[var(--editorial-ink)] focus:ring-2 focus:ring-[var(--editorial-primary)]/14 transition-colors disabled:opacity-60 disabled:cursor-not-allowed';

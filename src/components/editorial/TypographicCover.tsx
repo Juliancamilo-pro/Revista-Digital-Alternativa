@@ -1,5 +1,5 @@
 import React from 'react';
-import { resolveBrandLogoUrl } from '../../lib/utils';
+import { BrandMark } from '../BrandMark';
 import { WeeklyEditionTheme } from '../../types/editorial';
 
 interface TypographicCoverProps {
@@ -98,7 +98,6 @@ export const TypographicCover: React.FC<TypographicCoverProps> = ({
       ? String(editionNumber).padStart(2, '0')
       : (kicker || headline || 'R').trim().slice(0, 1).toUpperCase();
 
-  const resolvedLogo = resolveBrandLogoUrl(logoUrl);
   const titleLen = headline.trim().length;
 
   const headlineSizeClass =
@@ -192,20 +191,15 @@ export const TypographicCover: React.FC<TypographicCoverProps> = ({
           )}
         </div>
 
-        {/* Pie editorial con logo oficial */}
+        {/* Pie editorial con monograma oficial vectorial */}
         <div
           className={`pt-2.5 border-t ${palette.rule} flex items-center justify-between gap-2.5`}
         >
           <div className="flex items-center gap-2 min-w-0">
-            <img
-              src={resolvedLogo}
-              alt={siteName}
-              width={compact ? 22 : 30}
-              height={compact ? 22 : 30}
-              referrerPolicy="no-referrer"
-              className={`${
-                compact ? 'w-5 h-5' : 'w-7 h-7'
-              } rounded-xs object-cover bg-white border ${palette.border} shrink-0`}
+            <BrandMark
+              size={compact ? 20 : 26}
+              rounded="sm"
+              title={siteName}
             />
             <span
               className={`font-display font-extrabold uppercase tracking-[0.12em] truncate ${palette.headline} ${

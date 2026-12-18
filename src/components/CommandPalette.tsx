@@ -5,13 +5,18 @@ import {
   BookOpen,
   Clock,
   Compass,
+  Copy,
   FileText,
+  FolderOpen,
   Gauge,
   HeartHandshake,
   History,
+  Keyboard,
   Lock,
   MapPin,
   Moon,
+  Newspaper,
+  Printer,
   Search,
   Shield,
   Sun,
@@ -193,12 +198,34 @@ export const CommandPalette: React.FC = () => {
       });
     }
 
-    if (!q || normalize('tolima capital musical regiones').includes(q)) {
+    if (!q || normalize('expedientes abiertos casos derechos peticion').includes(q)) {
+      list.push({
+        id: 'route_expedientes',
+        group: 'Secciones y territorios',
+        title: 'Expedientes abiertos',
+        subtitle: 'Seguimiento documentado y días sin respuesta',
+        icon: <FolderOpen className="w-4 h-4 text-[var(--editorial-primary)]" aria-hidden="true" />,
+        run: () => navigate('/expedientes'),
+      });
+    }
+
+    if (!q || normalize('portada semana ediciones archivo impreso').includes(q)) {
+      list.push({
+        id: 'route_ediciones',
+        group: 'Secciones y territorios',
+        title: 'Portada de la semana y archivo',
+        subtitle: 'Ediciones numeradas de Revista Digital Alternativa',
+        icon: <Newspaper className="w-4 h-4 text-[var(--editorial-primary)]" aria-hidden="true" />,
+        run: () => navigate('/ediciones'),
+      });
+    }
+
+    if (!q || normalize('flandes tolima voces territorio capital musical regiones').includes(q)) {
       list.push({
         id: 'route_tolima',
         group: 'Secciones y territorios',
-        title: 'Tolima, Capital Musical de Colombia',
-        subtitle: 'Especial regional y cartografía interactiva',
+        title: 'Flandes y Tolima · Voces del territorio',
+        subtitle: 'Mapa de los 47 municipios y testimonios ciudadanos',
         icon: <MapPin className="w-4 h-4 text-[var(--editorial-primary)]" aria-hidden="true" />,
         run: () => navigate('/tolima'),
       });
@@ -315,6 +342,40 @@ export const CommandPalette: React.FC = () => {
         subtitle: 'Estándares editoriales y fe de erratas',
         icon: <BookOpen className="w-4 h-4 text-[var(--editorial-muted)]" aria-hidden="true" />,
         run: () => navigate('/como-trabajamos'),
+      },
+      {
+        id: 'sys_copy_link',
+        group: 'Acciones del sistema',
+        title: 'Copiar enlace de esta página',
+        subtitle: 'Copia la dirección actual al portapapeles',
+        icon: <Copy className="w-4 h-4 text-[var(--editorial-muted)]" aria-hidden="true" />,
+        run: () => {
+          try {
+            void navigator.clipboard?.writeText(window.location.href);
+          } catch {
+            // Ignorar si portapapeles no está disponible
+          }
+        },
+      },
+      {
+        id: 'sys_print',
+        group: 'Acciones del sistema',
+        title: 'Imprimir o guardar en PDF',
+        subtitle: 'Formato limpio de lectura en papel',
+        icon: <Printer className="w-4 h-4 text-[var(--editorial-muted)]" aria-hidden="true" />,
+        run: () => {
+          setTimeout(() => window.print(), 120);
+        },
+      },
+      {
+        id: 'sys_shortcuts',
+        group: 'Acciones del sistema',
+        title: 'Ver atajos de teclado',
+        subtitle: 'Guía rápida para navegar con teclado (?)',
+        icon: <Keyboard className="w-4 h-4 text-[var(--editorial-muted)]" aria-hidden="true" />,
+        run: () => {
+          window.dispatchEvent(new CustomEvent('rda:open-shortcuts'));
+        },
       },
     ];
 
