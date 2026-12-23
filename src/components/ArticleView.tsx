@@ -259,10 +259,24 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
   // Speech synthesis state
   const [speechStatus, setSpeechStatus] = useState<'idle' | 'playing' | 'paused'>('idle');
   const [speechRate, setSpeechRate] = useState(1);
+  const [citationCopied, setCitationCopied] = useState(false);
+  const [ttsOpen, setTtsOpen] = useState(false);
+  const [ttsLoading, setTtsLoading] = useState(false);
+  const [ttsVoice, setTtsVoice] = useState<'Charon' | 'Kore' | 'Zephyr'>('Charon');
+  const [ttsAudioUrl, setTtsAudioUrl] = useState<string | null>(null);
+  const [ttsError, setTtsError] = useState<string | null>(null);
 
   const viewLoggedRef = useRef<string | null>(null);
   const enteredAtRef = useRef<number>(Date.now());
   const lastRecordedPctRef = useRef<number>(-1);
+
+  useEffect(() => {
+    return () => {
+      if (ttsAudioUrl) {
+        URL.revokeObjectURL(ttsAudioUrl);
+      }
+    };
+  }, [ttsAudioUrl]);
 
   useEffect(() => {
     setInfographicOpen(false);
@@ -270,6 +284,12 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
     setStandaloneLightbox(null);
     setTranscriptOpen(false);
     setVideoStartSec(undefined);
+    setTtsOpen(false);
+    setTtsError(null);
+    setTtsAudioUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
     lastRecordedPctRef.current = -1;
   }, [post?.id]);
 
@@ -600,6 +620,66 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
     }
   };
 
+  const handleCopyCitation = async () => {
+    try {
+      const d = toDate(post.publishedAt || post.createdAt);
+      const formattedDate = new Intl.DateTimeFormat('es-CO', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      }).format(d);
+      const citation = `${resolvedAuthorName}. (${formattedDate}). ${post.title}. ${siteConfig.siteName} (Flandes, Tolima). ${articleUrl}`;
+      await navigator.clipboard.writeText(citation);
+      setCitationCopied(true);
+      setTimeout(() => setCitationCopied(false), 2200);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleGenerateNaturalVoice = async () => {
+    if (ttsLoading) return;
+    setTtsError(null);
+    setTtsLoading(true);
+    try {
+      const excerpt = [
+        post.title,
+        post.subtitle || '',
+        post.summary30s || '',
+        ...(post.keyPoints || []).slice(0, 4),
+        ...post.blocks
+          .filter((b) => b.type === 'paragraph' && b.text)
+          .slice(0, 4)
+          .map((b) => b.text || ''),
+      ]
+        .filter(Boolean)
+        .join('. ')
+        .replace(/\*\*/g, '')
+        .replace(/\*/g, '')
+        .slice(0, 2400);
+
+      const res = await fetch('/api/ai/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: excerpt, voice: ttsVoice }),
+      });
+      if (!res.ok) {
+        const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errBody.error || 'No se pudo generar la narración en este momento.');
+      }
+      const wavBlob = await res.blob();
+      const nextUrl = URL.createObjectURL(wavBlob);
+      setTtsAudioUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return nextUrl;
+      });
+    } catch (err) {
+      setTtsError(err instanceof Error ? err.message : 'No se pudo generar el audio.');
+    } finally {
+      setTtsLoading(false);
+    }
+  };
+
   const handleBookmarkClick = async () => {
     if (!firebaseUser) {
       setAuthModalOpen(true);
@@ -885,6 +965,14 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
                 </button>
                 <button
                   type="button"
+                  onClick={handleCopyCitation}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-sm text-xs font-display font-bold uppercase tracking-wider hover:bg-[var(--editorial-surface-subtle)] text-[var(--editorial-ink)] cursor-pointer transition-colors"
+                >
+                  {citationCopied ? <Check className="w-3.5 h-3.5 shrink-0 text-emerald-600" /> : <BookMarked className="w-3.5 h-3.5 shrink-0" />}
+                  <span>{citationCopied ? 'Cita copiada' : 'Citar APA'}</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => setReportOpen(true)}
                   className="w-full flex items-center gap-2 px-2.5 py-2 rounded-sm text-xs font-display font-bold uppercase tracking-wider hover:text-red-600 text-[var(--editorial-muted)] cursor-pointer transition-colors"
                 >
@@ -896,6 +984,65 @@ export const ArticleView: React.FC<{ slug: string }> = ({ slug }) => {
           )}
 
           <div className={readingMode ? 'max-w-[65ch] mx-auto w-full' : 'lg:col-span-8 lg:col-start-3 max-w-[65ch] mx-auto w-full'}>
+            {/* Narración con voz natural (IA) opcional */}
+            <div className="print-hidden mb-6 rounded-lg border border-[var(--editorial-border)] bg-[var(--editorial-surface)] px-4 py-3 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTtsOpen((v) => !v)}
+                  className="inline-flex items-center gap-2 font-display text-xs font-bold uppercase tracking-[0.08em] text-[var(--editorial-ink)] hover:text-[var(--editorial-primary)] cursor-pointer transition-colors"
+                >
+                  <Volume2 className="w-4 h-4 text-[var(--editorial-primary)]" aria-hidden="true" />
+                  <span>Resumen hablado con voz natural</span>
+                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleCopyCitation}
+                    className="lg:hidden inline-flex items-center gap-1 text-[11px] font-display font-semibold uppercase tracking-wider text-[var(--editorial-muted)] hover:text-[var(--editorial-primary)] cursor-pointer"
+                  >
+                    {citationCopied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <BookMarked className="w-3.5 h-3.5" />}
+                    <span>{citationCopied ? 'Cita copiada' : 'Citar'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTtsOpen((v) => !v)}
+                    className="text-[11px] font-display font-bold uppercase tracking-wider text-[var(--editorial-primary)] cursor-pointer"
+                  >
+                    {ttsOpen ? 'Ocultar' : 'Abrir'}
+                  </button>
+                </div>
+              </div>
+              {ttsOpen && (
+                <div className="pt-2 border-t border-[var(--editorial-border)] space-y-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <select
+                      aria-label="Seleccionar voz de lectura"
+                      value={ttsVoice}
+                      onChange={(e) => setTtsVoice(e.target.value as 'Charon' | 'Kore' | 'Zephyr')}
+                      className="h-9 px-3 rounded-lg border border-[var(--editorial-border)] bg-[var(--editorial-paper)] text-xs font-display font-semibold text-[var(--editorial-ink)]"
+                    >
+                      <option value="Charon">Voz Charon (serena)</option>
+                      <option value="Kore">Voz Kore (clara)</option>
+                      <option value="Zephyr">Voz Zephyr (cálida)</option>
+                    </select>
+                    <EditorialButton
+                      size="sm"
+                      variant="ink"
+                      loading={ttsLoading}
+                      onClick={() => void handleGenerateNaturalVoice()}
+                    >
+                      {ttsAudioUrl ? 'Regenerar audio' : 'Generar audio'}
+                    </EditorialButton>
+                  </div>
+                  {ttsError && <EditorialNotice tone="error">{ttsError}</EditorialNotice>}
+                  {ttsAudioUrl && (
+                    <audio controls src={ttsAudioUrl} className="w-full h-10" aria-label="Narración de audio del artículo" />
+                  )}
+                </div>
+              )}
+            </div>
+
             {/* Puntos clave */}
             {post.keyPoints && post.keyPoints.length > 0 && (
               <aside className="mb-8 rounded-md editorial-double-rule-crimson border border-[var(--editorial-border)] bg-[var(--editorial-surface)] p-5 space-y-2.5">

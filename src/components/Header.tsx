@@ -417,6 +417,15 @@ export const Header: React.FC = () => {
                     )}
                   </button>
                 )}
+                {(isAdmin || isActiveCollaborator) && (
+                  <button
+                    type="button"
+                    onClick={() => handleNav('/laboratorio')}
+                    className="w-full px-2.5 py-2 rounded-sm text-left text-xs font-display font-bold uppercase tracking-wider text-[var(--editorial-primary)] hover:bg-[var(--editorial-surface-subtle)] flex items-center gap-2 cursor-pointer transition-colors"
+                  >
+                    <span>Laboratorio IA</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => handleNav('/favoritos')}
@@ -546,6 +555,18 @@ export const Header: React.FC = () => {
                 >
                   Portada de la semana
                 </a>
+                {(isAdmin || isActiveCollaborator) && (
+                  <a
+                    href="/laboratorio"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleNav('/laboratorio');
+                    }}
+                    className="px-2.5 py-2 rounded-sm text-xs font-display font-bold uppercase tracking-wider text-[var(--editorial-primary)] hover:bg-[var(--editorial-surface-subtle)] block transition-colors"
+                  >
+                    Laboratorio IA
+                  </a>
+                )}
                 <a
                   href="/colaboradores"
                   onClick={(e) => {
@@ -1195,6 +1216,15 @@ export const Header: React.FC = () => {
                         className="min-h-[42px] px-4 py-2 rounded-sm bg-[var(--editorial-primary)] text-white text-xs font-display font-bold uppercase tracking-wider cursor-pointer"
                       >
                         Mesa de redacción
+                      </button>
+                    )}
+                    {(isAdmin || isActiveCollaborator) && (
+                      <button
+                        type="button"
+                        onClick={() => handleNav('/laboratorio')}
+                        className="min-h-[42px] px-4 py-2 rounded-sm border border-[var(--editorial-primary)]/45 text-[var(--editorial-primary)] text-xs font-display font-bold uppercase tracking-wider cursor-pointer"
+                      >
+                        Laboratorio IA
                       </button>
                     )}
                     <button

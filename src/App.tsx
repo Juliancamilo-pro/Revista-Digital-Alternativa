@@ -46,6 +46,9 @@ const ExpedientesPage = lazy(() =>
 const WeeklyEditionsPage = lazy(() =>
   import('./components/WeeklyEditionsPage').then((m) => ({ default: m.WeeklyEditionsPage }))
 );
+const AILaboratoryPage = lazy(() =>
+  import('./components/AILaboratoryPage').then((m) => ({ default: m.AILaboratoryPage }))
+);
 const AboutPage = lazy(() => import('./components/StaticPages').then((m) => ({ default: m.AboutPage })));
 const BookmarksPage = lazy(() => import('./components/StaticPages').then((m) => ({ default: m.BookmarksPage })));
 const CollaboratorProfilePage = lazy(() =>
@@ -232,6 +235,8 @@ const EditorialRouter: React.FC = () => {
     view = <WeeklyEditionsPage />;
   } else if (segments[0] === 'edicion' && segments[1]) {
     view = <WeeklyEditionsPage slug={decodeURIComponent(segments[1])} />;
+  } else if (segments[0] === 'laboratorio') {
+    view = <AILaboratoryPage />;
   } else if (segments[0] === 'tolima') {
     view = <TolimaHeritagePage />;
   } else if (segments[0] === 'apoyar') {

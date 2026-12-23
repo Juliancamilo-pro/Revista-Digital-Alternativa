@@ -8,6 +8,7 @@ import { getOrCreateUser } from './src/db/users.ts';
 import { adminDb } from './src/lib/firebase-admin.ts';
 import { requireAuth } from './src/middleware/auth.ts';
 import type { AuthRequest } from './src/middleware/auth.ts';
+import { attachAiLiveWebSockets, registerAiHubRoutes } from './server/aiHub.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -671,6 +672,9 @@ ${postUrls}
       });
     }
   });
+
+  registerAiHubRoutes(app, verifyEditorialAccess);
+  attachAiLiveWebSockets(httpServer, verifyEditorialAccess);
 
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');

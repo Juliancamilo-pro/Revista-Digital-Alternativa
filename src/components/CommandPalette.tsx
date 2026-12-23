@@ -399,6 +399,16 @@ export const CommandPalette: React.FC = () => {
         run: () => navigate('/colaborador-panel'),
       });
     }
+    if (isAdmin || isCollaborator) {
+      systemActions.unshift({
+        id: 'sys_ai_lab',
+        group: 'Acciones del sistema',
+        title: 'Abrir Laboratorio Editorial IA',
+        subtitle: 'Asistente, evaluador, documentos, transcripción y traductor en vivo',
+        icon: <FileText className="w-4 h-4 text-[var(--editorial-primary)]" aria-hidden="true" />,
+        run: () => navigate('/laboratorio'),
+      });
+    }
     if (!firebaseUser) {
       systemActions.push({
         id: 'sys_login',
